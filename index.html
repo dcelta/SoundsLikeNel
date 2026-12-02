@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sounds Like Nel | Yoga Sound Therapy — London</title>
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/modal.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="#" class="logo">Sounds Like Nel</a>
+      <nav class="nav-links">
+        <a href="#about">About &amp; Qualifications</a>
+        <a href="#offerings">Sessions</a>
+        <a href="#schedule">Evening &amp; Weekend Schedule</a>
+        <a href="#faq">What to Expect</a>
+      </nav>
+      <div class="auth-controls" id="auth-controls"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <p class="eyebrow">London &bull; Evening &amp; Weekend Sessions</p>
+        <h1>Sound Baths &amp; Restorative Yoga to Quiet a Busy Mind</h1>
+        <p class="subtitle">
+          Therapeutic acoustic immersion and gentle movement designed to help you transition out of work mode and into deep rest.
+        </p>
+        <a href="#schedule" class="btn btn-primary">View Schedule &amp; Reserve</a>
+      </div>
+    </section>
+
+    <!-- Qualifications & Two Photo Slots -->
+    <section id="about" class="section">
+      <div class="container grid-2">
+        <div>
+          <h2 id="instructor-headline">Certified Yoga Sound Practitioner</h2>
+          <p id="instructor-bio" style="margin-bottom: 1rem;"></p>
+          <ul class="credentials-list" id="credentials-list"></ul>
+
+          <!-- Second Photo Slot: Practitioner / Studio Portrait -->
+          <div class="card" style="margin-top: 1.5rem;">
+            <div class="photo-frame">
+              <img
+                src="assets/images/NelPortrait.jpg"
+                alt="Nel, certified Yoga Sound practitioner in London"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+              />
+              <div class="photo-placeholder" style="display:none;">
+                <span>Photo slot 2: <code>assets/images/NelPortrait.jpg</code></span>
+              </div>
+            </div>
+            <p class="slot-meta" style="margin-top: 0.6rem;">
+              Nel — Yoga Sound practitioner &amp; evening/weekend host in London
+            </p>
+          </div>
+        </div>
+
+        <!-- First Photo Slot: SoundBowls.jpg + Instruments -->
+        <div class="card highlight-card">
+          <div class="photo-frame">
+            <img
+              src="assets/images/SoundBowls.jpg"
+              alt="Crystal and Himalayan singing bowls used during Sounds Like Nel sessions"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+            />
+            <div class="photo-placeholder" style="display:none;">
+              <span>Photo slot 1: <code>assets/images/SoundBowls.jpg</code></span>
+            </div>
+          </div>
+          <h3 style="margin-top: 1rem;">Instruments &amp; Approach</h3>
+          <p class="slot-meta" style="margin-top: 0.35rem;">
+            Sessions combine breath-led restorative postures with live harmonic frequencies to encourage alpha and theta brainwave states.
+          </p>
+          <ul class="tag-list">
+            <li>Crystal Singing Bowls</li>
+            <li>Himalayan Bowls</li>
+            <li>Gong Resonance</li>
+            <li>Chimes &amp; Tuning Forks</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Offerings -->
+    <section id="offerings" class="section section-alt">
+      <div class="container">
+        <h2>Session Formats</h2>
+        <p class="section-intro">Available weekday evenings and weekends in London or live online. Introductory rates shared upon registration.</p>
+        <div class="cards-grid" id="offerings-grid"></div>
+      </div>
+    </section>
+
+    <!-- Schedule & Client Booking Portal -->
+    <section id="schedule" class="section">
+      <div class="container">
+        <div class="section-header-row">
+          <div>
+            <h2>Upcoming Sessions</h2>
+            <p class="section-intro">Log in to reserve a spot for a group sound bath or a private 1-to-1 evening/weekend slot.</p>
+          </div>
+          <div class="filter-group">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="group">Group Baths</button>
+            <button class="filter-btn" data-filter="individual">1-to-1 Private</button>
+          </div>
+        </div>
+
+        <div class="schedule-list" id="schedule-list"></div>
+
+        <div class="my-bookings-panel" id="my-bookings-panel" hidden>
+          <h3>Your Reserved Sessions</h3>
+          <div id="my-bookings-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-alt">
+      <div class="container">
+        <h2>Good to Know</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Coming Straight from Work?</h3>
+            <p>No need for special yoga gear—just wear comfortable layers and bring warm socks. Mats, blankets, and eye masks are provided for studio sessions.</p>
+          </div>
+          <div class="card">
+            <h3>Health &amp; Suitability</h3>
+            <p>Suitable for complete beginners. Please let Nel know before booking if you are in your first trimester of pregnancy, have a pacemaker, or experience sound-induced epilepsy.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 Sounds Like Nel (soundslikenel.com) &bull; London, UK</p>
+    </div>
+  </footer>
+
+  <!-- Auth Modal -->
+  <div class="modal-backdrop" id="auth-modal" hidden>
+    <div class="modal">
+      <button class="modal-close" id="close-auth-modal" aria-label="Close">&times;</button>
+      <h3>Client Log In</h3>
+      <p class="modal-sub">Sign in to reserve your session and receive studio details.</p>
+      <form id="auth-form">
+        <label>
+          Full Name
+          <input type="text" id="auth-name" placeholder="e.g. Alex Taylor" required />
+        </label>
+        <label>
+          Email Address
+          <input type="email" id="auth-email" placeholder="alex@example.co.uk" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
