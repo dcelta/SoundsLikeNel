@@ -228,3 +228,94 @@ h2 {
   border-top: 1px solid var(--border-color);
   font-size: 0.9rem;
 }
+
+.cal-embed-wrapper {
+  width: 100%;
+  min-height: 620px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.75rem;
+  overflow: hidden;
+}
+
+.cal-embed-wrapper {
+  width: 100%;
+  min-height: 620px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.75rem;
+  overflow: hidden;
+}
+
+.cal-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.my-bookings-panel {
+  margin-top: 2rem;
+  padding: 1.25rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.my-bookings-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.my-bookings-header h3 {
+  margin: 0;
+}
+
+.my-bookings-note {
+  font-size: 0.9rem;
+  opacity: 0.8;
+  margin: 0.4rem 0 1rem;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.saved-booking-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  margin-bottom: 0.65rem;
+}
+
+.saved-booking-meta {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  margin-top: 0.2rem;
+}
+
+.booking-badge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(92, 111, 104, 0.15);
+  color: #5c6f68;
+  white-space: nowrap;
+}

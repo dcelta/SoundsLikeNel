@@ -96,30 +96,39 @@
       </div>
     </section>
 
-    <!-- Schedule & Client Booking Portal -->
+    <!-- Schedule & Live Cal.com Booking -->
     <section id="schedule" class="section">
       <div class="container">
-        <div class="section-header-row">
-          <div>
-            <h2>Upcoming Sessions</h2>
-            <p class="section-intro">Log in to reserve a spot for a group sound bath or a private 1-to-1 evening/weekend slot.</p>
-          </div>
-          <div class="filter-group">
-            <button class="filter-btn active" data-filter="all">All</button>
-            <button class="filter-btn" data-filter="group">Group Baths</button>
-            <button class="filter-btn" data-filter="individual">1-to-1 Private</button>
-          </div>
+        <h2>Evening &amp; Weekend Schedule</h2>
+        <p class="section-intro">
+          Select a session below to view live UK availability and reserve your spot.
+        </p>
+	
+        <!-- Live Cal.com Calendar Widget -->
+        <div id="my-cal-inline" class="cal-embed-wrapper"></div>
+	
+        <div class="cal-actions">
+          <button type="button" class="btn btn-secondary" id="book-another-btn">
+            + Book Another Session
+          </button>
         </div>
-
-        <div class="schedule-list" id="schedule-list"></div>
-
+	
+        <!-- Client Upcoming Sessions (saved locally on this browser) -->
         <div class="my-bookings-panel" id="my-bookings-panel" hidden>
-          <h3>Your Reserved Sessions</h3>
-          <div id="my-bookings-list"></div>
+          <div class="my-bookings-header">
+            <h3>Your Upcoming Sessions (This Browser)</h3>
+            <button type="button" class="btn-link" id="clear-bookings-btn">Clear history</button>
+          </div>
+          <p class="my-bookings-note">
+            Confirmation emails and calendar invites with reschedule/cancel links have also been sent to your inbox.
+          </p>
+          <div class="schedule-list" id="my-bookings-list"></div>
         </div>
       </div>
     </section>
-
+    
+    
+    
     <!-- FAQ -->
     <section id="faq" class="section section-alt">
       <div class="container">
@@ -164,6 +173,161 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+<script type="text/javascript">
+  (function (C, A, L) {
+    let p = function (a, ar) { a.q.push(ar); };
+    let d = C.document;
+    C.Cal = C.Cal || function () {
+      let cal = C.Cal;
+      let ar = arguments;
+      if (!cal.loaded) {
+        cal.ns = {};
+        cal.q = cal.q || [];
+        d.head.appendChild(d.createElement("script")).src = A;
+        cal.loaded = true;
+      }
+      if (ar[0] === L) {
+        const api = function () { p(api, arguments); };
+        const namespace = ar[1];
+        api.q = api.q || [];
+        if (typeof namespace === "string") {
+          cal.ns[namespace] = cal.ns[namespace] || api;
+          p(cal.ns[namespace], ar);
+          p(cal, ["initNamespace", namespace]);
+        } else p(cal, ar);
+        return;
+      }
+      p(cal, ar);
+    };
+  })(window, "https://app.cal.com/embed/embed.js", "init");
+
+  const CAL_LINK = "daniel-j.-celta-2ux8pz";
+  const STORAGE_KEY = "sln_client_bookings_v1";
+
+  Cal("init", { origin: "https://app.cal.com" });
+
+  function mountCalInline() {
+    const container = document.getElementById("my-cal-inline");
+    if (!container) return;
+    container.innerHTML = "";
+    Cal("inline", {
+      elementOrSelector: "#my-cal-inline",
+      calLink: CAL_LINK,
+      config: { layout: "month_view", theme: "light" }
+    });
+  }
+
+  mountCalInline();
+
+  Cal("ui", {
+    theme: "light",
+    styles: { branding: { brandColor: "#5c6f68" } },
+    hideEventTypeDetails: false,
+    layout: "month_view"
+  });
+
+  // --- Local Booking Tracker ---
+  function loadStoredBookings() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveStoredBookings(list) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function formatSessionDate(isoString) {
+    if (!isoString) return "Scheduled session";
+    const dt = new Date(isoString);
+    if (Number.isNaN(dt.getTime())) return isoString;
+    return dt.toLocaleString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZoneName: "short"
+    });
+  }
+
+  function renderMyBookings() {
+    const panel = document.getElementById("my-bookings-panel");
+    const listEl = document.getElementById("my-bookings-list");
+    if (!panel || !listEl) return;
+
+    const now = Date.now();
+    const bookings = loadStoredBookings().filter((b) => {
+      if (!b.startTime) return true;
+      const t = new Date(b.startTime).getTime();
+      return Number.isNaN(t) || t >= now - 3600000; // keep upcoming & recently started
+    });
+
+    if (bookings.length === 0) {
+      panel.hidden = true;
+      listEl.innerHTML = "";
+      return;
+    }
+
+    panel.hidden = false;
+    listEl.innerHTML = bookings
+      .map(
+        (b) => `
+        <div class="saved-booking-card">
+          <div>
+            <strong>${b.title}</strong>
+            <div class="saved-booking-meta">${formatSessionDate(b.startTime)}</div>
+            ${b.attendeeEmail ? `<div class="saved-booking-meta">Booked for: ${b.attendeeEmail}</div>` : ""}
+          </div>
+          <span class="booking-badge">${b.status || "Confirmed"}</span>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  // Listen for completed bookings from the Cal.com embed
+  Cal("on", {
+    action: "bookingSuccessfulV2",
+    callback: (e) => {
+      const payload = e?.detail?.data || {};
+      const booking = payload.booking || payload;
+      const eventType = payload.eventType || {};
+      const attendee = Array.isArray(booking.attendees) ? booking.attendees[0] : {};
+
+      const entry = {
+        uid: booking.uid || String(Date.now()),
+        title: booking.title || eventType.title || "Yoga & Sound Session",
+        startTime: booking.startTime || booking.start || "",
+        attendeeEmail: attendee?.email || booking.responses?.email?.value || "",
+        status: booking.status || "ACCEPTED"
+      };
+
+      const existing = loadStoredBookings();
+      // Prevent duplicate entries if the callback fires more than once
+      if (!existing.some((item) => item.uid === entry.uid)) {
+        existing.push(entry);
+        existing.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+        saveStoredBookings(existing);
+      }
+
+      renderMyBookings();
+    }
+  });
+
+  // Button controls
+  document.getElementById("book-another-btn")?.addEventListener("click", mountCalInline);
+  document.getElementById("clear-bookings-btn")?.addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEY);
+    renderMyBookings();
+  });
+
+  // Render any previously saved bookings on page load
+  renderMyBookings();
+</script>
+  
 </body>
 </html>
