@@ -113,7 +113,7 @@
           </button>
         </div>
 
-        <!-- Client Upcoming Sessions -->
+        <!-- Client Upcoming Sessions & Loyalty Rewards -->
         <div class="my-bookings-panel" id="my-bookings-panel" hidden>
           <div class="my-bookings-header">
             <h3>Your Upcoming Sessions</h3>
@@ -122,6 +122,7 @@
           <p class="my-bookings-note">
             Confirmation emails and calendar invites with reschedule/cancel links have also been sent to your inbox.
           </p>
+          <div id="loyalty-reward-banner"></div>
           <div class="schedule-list" id="my-bookings-list"></div>
         </div>
       </div>
@@ -215,6 +216,7 @@
       });
     }
 
+    window.mountCalInline = mountCalInline;
     mountCalInline();
 
     Cal("ui", {
@@ -261,7 +263,7 @@
       });
     }
 
-    function renderBookingsList(items) {
+    function renderBookingsList(items, hasLoyaltyBanner = false) {
       const panel = document.getElementById("my-bookings-panel");
       const listEl = document.getElementById("my-bookings-list");
       if (!panel || !listEl) return;
@@ -273,7 +275,7 @@
         return Number.isNaN(t) || t >= now - 3600000;
       });
 
-      if (bookings.length === 0) {
+      if (bookings.length === 0 && !hasLoyaltyBanner) {
         panel.hidden = true;
         listEl.innerHTML = "";
         return;
@@ -296,11 +298,103 @@
         .join("");
     }
 
+    async function renderLoyaltyReward(email) {
+      const container = document.getElementById("loyalty-reward-banner");
+      if (!container) return false;
+
+      const cleanEmail = (email || "").toLowerCase().trim();
+      if (!cleanEmail) {
+        container.innerHTML = "";
+        return false;
+      }
+
+      const nowIso = new Date().toISOString();
+
+      // 1. Check for an active (unused) single-use loyalty private link
+      const { data: activeLink, error: linkError } = await supabase
+        .from("loyalty_links")
+        .select("booking_url, cycle_number")
+        .eq("attendee_email", cleanEmail)
+        .eq("used", false)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (linkError) {
+        console.error("Loyalty link lookup error:", linkError);
+        return false;
+      }
+
+      if (activeLink?.booking_url) {
+        container.innerHTML = `
+          <div class="saved-booking-card" style="margin-bottom: 1rem;">
+            <div>
+              <strong>Loyalty Reward Unlocked</strong>
+              <div class="saved-booking-meta">You've completed 3 full-price sessions. Use your personal one-time link to book your loyalty session:</div>
+            </div>
+            <a href="${activeLink.booking_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              Book Your Loyalty Session
+            </a>
+          </div>
+        `;
+        return true;
+      }
+
+      // 2. Otherwise count paid & attended full-price sessions since the most recent loyalty booking
+      const { data: lastLoyalty, error: loyaltyError } = await supabase
+        .from("bookings")
+        .select("created_at")
+        .eq("attendee_email", cleanEmail)
+        .eq("is_loyalty", true)
+        .neq("status", "CANCELLED")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (loyaltyError) {
+        console.error("Loyalty history lookup error:", loyaltyError);
+        return false;
+      }
+
+      let countQuery = supabase
+        .from("bookings")
+        .select("*", { count: "exact", head: true })
+        .eq("attendee_email", cleanEmail)
+        .eq("is_loyalty", false)
+        .eq("status", "ACCEPTED")
+        .eq("no_show", false)
+        .lte("end_time", nowIso);
+
+      if (lastLoyalty?.created_at) {
+        countQuery = countQuery.gt("created_at", lastLoyalty.created_at);
+      }
+
+      const { count, error: countError } = await countQuery;
+      if (countError) {
+        console.error("Punch-card count error:", countError);
+        return false;
+      }
+
+      const completed = Math.min(count ?? 0, 3);
+      container.innerHTML = `
+        <div class="saved-booking-card" style="margin-bottom: 1rem;">
+          <div>
+            <strong>Loyalty Punch Card</strong>
+            <div class="saved-booking-meta">${completed} of 3 paid &amp; attended full-price sessions completed toward your next loyalty discount.</div>
+          </div>
+          <span class="booking-badge">${completed}/3</span>
+        </div>
+      `;
+      return true;
+    }
+
     async function syncFromSupabase() {
       const cached = loadStoredBookings();
       const email = cached.find((b) => b.attendeeEmail)?.attendeeEmail;
       if (!email) {
-        renderBookingsList(cached);
+        const banner = document.getElementById("loyalty-reward-banner");
+        if (banner) banner.innerHTML = "";
+        renderBookingsList(cached, false);
         return;
       }
 
@@ -311,19 +405,20 @@
         .neq("status", "CANCELLED")
         .order("start_time", { ascending: true });
 
+      let listToRender = cached;
       if (!error && Array.isArray(data) && data.length > 0) {
-        const mapped = data.map((row) => ({
+        listToRender = data.map((row) => ({
           uid: row.cal_uid,
           title: row.title,
           startTime: row.start_time,
           attendeeEmail: row.attendee_email,
           status: row.status
         }));
-        saveStoredBookings(mapped);
-        renderBookingsList(mapped);
-      } else {
-        renderBookingsList(cached);
+        saveStoredBookings(listToRender);
       }
+
+      const hasBanner = await renderLoyaltyReward(email);
+      renderBookingsList(listToRender, hasBanner);
     }
 
     window.Cal?.("on", {
@@ -360,7 +455,9 @@
 
     document.getElementById("clear-bookings-btn")?.addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEY);
-      renderBookingsList([]);
+      const banner = document.getElementById("loyalty-reward-banner");
+      if (banner) banner.innerHTML = "";
+      renderBookingsList([], false);
     });
 
     syncFromSupabase();
