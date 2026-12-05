@@ -339,7 +339,7 @@ h2 {
 .site-footer .logo img,
 img.brand-logo {
   display: block;
-  height: 46px;
+  height: 36px;
   width: auto;
   max-width: 170px;
   max-height: 36px;
@@ -350,5 +350,5 @@ img.brand-logo {
 img.brand-logo--footer {
   height: 48px;
   max-width: 140px;
-  max-height: 28px;
+  max-height: 48px;
 }
