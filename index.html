@@ -12,7 +12,16 @@
   <body>
     <header class="site-header">
       <div class="container nav-container">
-	<a href="#" class="logo">Sounds Like Nel</a>
+	<a href="#" class="logo" aria-label="Sounds Like Nel">
+	  <img
+	    src="assets/images/logo.png"
+	    alt="Sounds Like Nel"
+	    class="brand-logo"
+	    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+	    />
+	  <span class="brand-logo-fallback" style="display:none;">Sounds Like Nel</span>
+	</a>
+	
 	<nav class="nav-links">
           <a href="#about">About &amp; Qualifications</a>
           <a href="#offerings">Sessions</a>
