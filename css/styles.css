@@ -319,3 +319,18 @@ h2 {
   color: #5c6f68;
   white-space: nowrap;
 }
+
+.photo-frame {
+  height: auto;
+  aspect-ratio: auto;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.photo-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+}
