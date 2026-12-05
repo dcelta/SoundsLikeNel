@@ -335,20 +335,22 @@ h2 {
   object-fit: contain;
 }
 
+
 .site-header .logo img,
 .site-footer .logo img,
 img.brand-logo {
   display: block;
-  height: 36px;
+  height: 44px;
+  max-height: 44px;
   width: auto;
-  max-width: 170px;
-  max-height: 46px;
+  max-width: min(320px, 55vw);
   object-fit: contain;
 }
 
 .site-footer .logo img,
 img.brand-logo--footer {
-  height: 28px;
-  max-width: 140px;
-  max-height: 28px;
+  height: 38px;
+  max-height: 38px;
+  max-width: min(280px, 70vw);
 }
+
