@@ -334,3 +334,21 @@ h2 {
   max-height: 460px;
   object-fit: contain;
 }
+
+.site-header .logo img,
+.site-footer .logo img,
+img.brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  max-width: 170px;
+  max-height: 36px;
+  object-fit: contain;
+}
+
+.site-footer .logo img,
+img.brand-logo--footer {
+  height: 28px;
+  max-width: 140px;
+  max-height: 28px;
+}
