@@ -219,10 +219,15 @@
       
       window.mountCalInline = mountCalInline;
       mountCalInline();
-      
+
+
       Cal("ui", {
 	  theme: "light",
-	  styles: { branding: { brandColor: "#5c6f68" } },
+	  cssVarsPerTheme: {
+	      light: {
+		  "cal-brand": "#5c6f68"
+	      }
+	  },
 	  hideEventTypeDetails: false,
 	  layout: "month_view"
       });
