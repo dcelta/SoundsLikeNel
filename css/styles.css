@@ -1,10 +1,29 @@
+
+
+:root {
+    --color-teal: #648989;
+    --color-sand: #efddcf;
+    --color-rust: #A35331;
+    --color-oat: #edd8b5;
+    
+    --bg-page: var(--color-sand);
+    --bg-surface: #fbf5ef;
+    --bg-surface-warm: var(--color-oat);
+    --accent-primary: var(--color-teal);
+    --accent-secondary: var(--color-rust);
+    --text-main: #242929;
+    --text-muted: #555e5e;
+    --border-subtle: rgba(100, 137, 137, 0.25);
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
   font-family: var(--font-sans);
   background: var(--bg-main);
-  color: var(--text-primary);
   line-height: 1.6;
+  background-color: var(--bg-page);
+  color: var(--text-main);
 }
 
 .container {
@@ -354,3 +373,39 @@ img.brand-logo--footer {
   max-width: min(320px, 70vw);
 }
 
+.btn-primary,
+.cta-primary {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
+}
+
+.btn-secondary,
+.badge-accent {
+  background-color: var(--accent-secondary);
+  color: #ffffff;
+}
+
+.card-warm,
+.callout-oat {
+  background-color: var(--bg-surface-warm);
+  border-color: var(--border-subtle);
+}
+
+.certificate-card {
+  background: var(--bg-surface-warm);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.certificate-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 8px;
+}
