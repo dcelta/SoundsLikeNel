@@ -229,111 +229,111 @@
 
     <script type="text/javascript">
       (function (C, A, L) {
-        let p = function (a, ar) { a.q.push(ar); };
-        let d = C.document;
-        C.Cal = C.Cal || function () {
-          let cal = C.Cal;
-          let ar = arguments;
-          if (!cal.loaded) {
-            cal.ns = {};
-            cal.q = cal.q || [];
-            d.head.appendChild(d.createElement("script")).src = A;
-            cal.loaded = true;
-          }
-          if (ar[0] === L) {
-            const api = function () { p(api, arguments); };
-            const namespace = ar[1];
-            api.q = api.q || [];
-            if (typeof namespace === "string") {
-              cal.ns[namespace] = cal.ns[namespace] || api;
-              p(cal.ns[namespace], ar);
-              p(cal, ["initNamespace", namespace]);
-            } else {
+          let p = function (a, ar) { a.q.push(ar); };
+          let d = C.document;
+          C.Cal = C.Cal || function () {
+              let cal = C.Cal;
+              let ar = arguments;
+              if (!cal.loaded) {
+		  cal.ns = {};
+		  cal.q = cal.q || [];
+		  d.head.appendChild(d.createElement("script")).src = A;
+		  cal.loaded = true;
+              }
+              if (ar[0] === L) {
+		  const api = function () { p(api, arguments); };
+		  const namespace = ar[1];
+		  api.q = api.q || [];
+		  if (typeof namespace === "string") {
+		      cal.ns[namespace] = cal.ns[namespace] || api;
+		      p(cal.ns[namespace], ar);
+		      p(cal, ["initNamespace", namespace]);
+		  } else {
+		      p(cal, ar);
+		  }
+		  return;
+              }
               p(cal, ar);
-            }
-            return;
-          }
-          p(cal, ar);
-        };
+          };
       })(window, "https://app.cal.com/embed/embed.js", "init");
-
+      
       const CAL_LINK = "nelly-fernandez-kzmccp";
-
+      
       Cal("init", { origin: "https://app.cal.com" });
-
+      
       function mountCalInline() {
-        const container = document.getElementById("my-cal-inline");
-        if (!container) return;
-        container.innerHTML = "";
-        Cal("inline", {
-          elementOrSelector: "#my-cal-inline",
-          calLink: CAL_LINK,
-          config: { layout: "month_view", theme: "light" }
-        });
+          const container = document.getElementById("my-cal-inline");
+          if (!container) return;
+          container.innerHTML = "";
+          Cal("inline", {
+              elementOrSelector: "#my-cal-inline",
+              calLink: CAL_LINK,
+              config: { layout: "month_view", theme: "light" }
+          });
       }
-
+      
       window.mountCalInline = mountCalInline;
       mountCalInline();
-
+      
       Cal("ui", {
-        theme: "light",
-        cssVarsPerTheme: {
-          light: {
-            "cal-brand": "#648989"
-          }
-        },
-        hideEventTypeDetails: false,
-        layout: "month_view"
+          theme: "light",
+          cssVarsPerTheme: {
+              light: {
+		  "cal-brand": "#648989"
+              }
+          },
+          hideEventTypeDetails: false,
+          layout: "month_view"
       });
     </script>
-
+    
     <script type="module">
       import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
+      
       const SUPABASE_URL = "https://bcpngjwhziiyyimvaqjd.supabase.co";
       const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
       const DISCOVERY_EVENT_TYPE_ID = 8163653;
       const STORAGE_KEY = "sln_client_bookings_v1";
       const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
       const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
-
+      
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
+      
       function loadStoredBookings() {
-        try {
-          return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-        } catch {
-          return [];
-        }
+          try {
+              return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+          } catch {
+              return [];
+          }
       }
-
+      
       function saveStoredBookings(list) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
       }
-
+      
       function formatSessionDate(isoString) {
-        if (!isoString) return "Scheduled session";
-        const dt = new Date(isoString);
-        if (Number.isNaN(dt.getTime())) return isoString;
-        return dt.toLocaleString(undefined, {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZoneName: "short"
-        });
+          if (!isoString) return "Scheduled session";
+          const dt = new Date(isoString);
+          if (Number.isNaN(dt.getTime())) return isoString;
+          return dt.toLocaleString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZoneName: "short"
+          });
       }
-
+      
       function setDiscoveryBannerState({ unlocked, email = "" }) {
-        const banner = document.getElementById("discovery-gate-banner");
-        const calWrapper = document.getElementById("my-cal-inline");
-        if (!banner || !calWrapper) return;
-
-        if (unlocked) {
-          banner.classList.add("discovery-gate-banner--unlocked");
-          banner.innerHTML = `
+          const banner = document.getElementById("discovery-gate-banner");
+          const calWrapper = document.getElementById("my-cal-inline");
+          if (!banner || !calWrapper) return;
+	  
+          if (unlocked) {
+              banner.classList.add("discovery-gate-banner--unlocked");
+              banner.innerHTML = `
             <div>
               <div class="discovery-gate-status">Discovery Completed</div>
               <strong>Paid Sessions Unlocked</strong>
@@ -342,10 +342,10 @@
               </p>
             </div>
           `;
-          calWrapper.classList.remove("cal-embed-wrapper--locked");
-        } else {
-          banner.classList.remove("discovery-gate-banner--unlocked");
-          banner.innerHTML = `
+              calWrapper.classList.remove("cal-embed-wrapper--locked");
+          } else {
+              banner.classList.remove("discovery-gate-banner--unlocked");
+              banner.innerHTML = `
             <div>
               <div class="discovery-gate-status">Step 1 Required</div>
               <strong>15-Minute Discovery Session Required Before Paid Bookings</strong>
@@ -354,32 +354,32 @@
               </p>
             </div>
           `;
-          calWrapper.classList.toggle("cal-embed-wrapper--locked", Boolean(email));
-        }
+              calWrapper.classList.toggle("cal-embed-wrapper--locked", Boolean(email));
+          }
       }
-
+      
       function renderBookingsList(items, hasLoyaltyBanner = false) {
-        const panel = document.getElementById("my-bookings-panel");
-        const listEl = document.getElementById("my-bookings-list");
-        if (!panel || !listEl) return;
-
-        const now = Date.now();
-        const bookings = (items || []).filter((b) => {
-          if (!b.startTime) return true;
-          const t = new Date(b.startTime).getTime();
-          return Number.isNaN(t) || t >= now - 3600000;
-        });
-
-        if (bookings.length === 0 && !hasLoyaltyBanner) {
-          panel.hidden = true;
-          listEl.innerHTML = "";
-          return;
-        }
-
-        panel.hidden = false;
-        listEl.innerHTML = bookings
-          .map(
-            (b) => `
+          const panel = document.getElementById("my-bookings-panel");
+          const listEl = document.getElementById("my-bookings-list");
+          if (!panel || !listEl) return;
+	  
+          const now = Date.now();
+          const bookings = (items || []).filter((b) => {
+              if (!b.startTime) return true;
+              const t = new Date(b.startTime).getTime();
+              return Number.isNaN(t) || t >= now - 3600000;
+          });
+	  
+          if (bookings.length === 0 && !hasLoyaltyBanner) {
+              panel.hidden = true;
+              listEl.innerHTML = "";
+              return;
+          }
+	  
+          panel.hidden = false;
+          listEl.innerHTML = bookings
+              .map(
+		  (b) => `
               <div class="saved-booking-card">
                 <div>
                   <strong>${b.title}</strong>
@@ -389,60 +389,60 @@
                 <span class="booking-badge">${b.status || "Confirmed"}</span>
               </div>
             `
-          )
-          .join("");
+              )
+              .join("");
       }
-
+      
       async function hasCompletedDiscovery(email) {
-        const cleanEmail = (email || "").toLowerCase().trim();
-        if (!cleanEmail || !DISCOVERY_EVENT_TYPE_ID) return false;
-
-        const { data, error } = await supabase
-          .from("bookings")
-          .select("id, status, discovery_completed_at")
-          .eq("attendee_email", cleanEmail)
-          .eq("event_type_id", DISCOVERY_EVENT_TYPE_ID)
-          .neq("status", "CANCELLED")
-          .not("discovery_completed_at", "is", null)
-          .limit(1)
-          .maybeSingle();
-
-        if (error) {
-          console.error("Discovery status lookup error:", error);
-          return false;
-        }
-
-        return Boolean(data);
+          const cleanEmail = (email || "").toLowerCase().trim();
+          if (!cleanEmail || !DISCOVERY_EVENT_TYPE_ID) return false;
+	  
+          const { data, error } = await supabase
+		.from("bookings")
+		.select("id, status, discovery_completed_at")
+		.eq("attendee_email", cleanEmail)
+		.eq("event_type_id", DISCOVERY_EVENT_TYPE_ID)
+		.neq("status", "CANCELLED")
+		.not("discovery_completed_at", "is", null)
+		.limit(1)
+		.maybeSingle();
+	  
+          if (error) {
+              console.error("Discovery status lookup error:", error);
+              return false;
+          }
+	  
+          return Boolean(data);
       }
-
+      
       async function renderLoyaltyReward(email) {
-        const container = document.getElementById("loyalty-reward-banner");
-        if (!container) return false;
-
-        const cleanEmail = (email || "").toLowerCase().trim();
-        if (!cleanEmail) {
-          container.innerHTML = "";
-          return false;
-        }
-
-        const nowIso = new Date().toISOString();
-
-        const { data: activeLink, error: linkError } = await supabase
-          .from("loyalty_links")
-          .select("booking_url, cycle_number")
-          .eq("attendee_email", cleanEmail)
-          .eq("used", false)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (linkError) {
-          console.error("Loyalty link lookup error:", linkError);
-          return false;
-        }
-
-        if (activeLink?.booking_url) {
-          container.innerHTML = `
+          const container = document.getElementById("loyalty-reward-banner");
+          if (!container) return false;
+	  
+          const cleanEmail = (email || "").toLowerCase().trim();
+          if (!cleanEmail) {
+              container.innerHTML = "";
+              return false;
+          }
+	  
+          const nowIso = new Date().toISOString();
+	  
+          const { data: activeLink, error: linkError } = await supabase
+		.from("loyalty_links")
+		.select("booking_url, cycle_number")
+		.eq("attendee_email", cleanEmail)
+		.eq("used", false)
+		.order("created_at", { ascending: false })
+		.limit(1)
+		.maybeSingle();
+	  
+          if (linkError) {
+              console.error("Loyalty link lookup error:", linkError);
+              return false;
+          }
+	  
+          if (activeLink?.booking_url) {
+              container.innerHTML = `
             <div class="saved-booking-card" style="margin-bottom: 1rem;">
               <div>
                 <strong>Loyalty Reward Unlocked</strong>
@@ -455,52 +455,52 @@
               </a>
             </div>
           `;
-          return true;
-        }
-
-        const { data: lastLoyalty, error: loyaltyError } = await supabase
-          .from("bookings")
-          .select("created_at")
-          .eq("attendee_email", cleanEmail)
-          .eq("is_loyalty", true)
-          .neq("status", "CANCELLED")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (loyaltyError) {
-          console.error("Loyalty history lookup error:", loyaltyError);
-          return false;
-        }
-
-        let countQuery = supabase
-          .from("bookings")
-          .select("*", { count: "exact", head: true })
-          .eq("attendee_email", cleanEmail)
-          .eq("is_loyalty", false)
-          .eq("is_paid", true)
-          .eq("status", "ACCEPTED")
-          .eq("no_show", false)
-          .lte("end_time", nowIso);
-
-        if (DISCOVERY_EVENT_TYPE_ID > 0) {
-          countQuery = countQuery.or(
-            `event_type_id.is.null,event_type_id.neq.${DISCOVERY_EVENT_TYPE_ID}`
-          );
-        }
-
-        if (lastLoyalty?.created_at) {
-          countQuery = countQuery.gt("created_at", lastLoyalty.created_at);
-        }
-
-        const { count, error: countError } = await countQuery;
-        if (countError) {
-          console.error("Punch-card count error:", countError);
-          return false;
-        }
-
-        const completed = Math.min(count ?? 0, 3);
-        container.innerHTML = `
+              return true;
+          }
+	  
+          const { data: lastLoyalty, error: loyaltyError } = await supabase
+		.from("bookings")
+		.select("created_at")
+		.eq("attendee_email", cleanEmail)
+		.eq("is_loyalty", true)
+		.neq("status", "CANCELLED")
+		.order("created_at", { ascending: false })
+		.limit(1)
+		.maybeSingle();
+	  
+          if (loyaltyError) {
+              console.error("Loyalty history lookup error:", loyaltyError);
+              return false;
+          }
+	  
+          let countQuery = supabase
+              .from("bookings")
+              .select("*", { count: "exact", head: true })
+              .eq("attendee_email", cleanEmail)
+              .eq("is_loyalty", false)
+              .eq("is_paid", true)
+              .eq("status", "ACCEPTED")
+              .eq("no_show", false)
+              .lte("end_time", nowIso);
+	  
+          if (DISCOVERY_EVENT_TYPE_ID > 0) {
+              countQuery = countQuery.or(
+		  `event_type_id.is.null,event_type_id.neq.${DISCOVERY_EVENT_TYPE_ID}`
+              );
+          }
+	  
+          if (lastLoyalty?.created_at) {
+              countQuery = countQuery.gt("created_at", lastLoyalty.created_at);
+          }
+	  
+          const { count, error: countError } = await countQuery;
+          if (countError) {
+              console.error("Punch-card count error:", countError);
+              return false;
+          }
+	  
+          const completed = Math.min(count ?? 0, 3);
+          container.innerHTML = `
           <div class="saved-booking-card" style="margin-bottom: 1rem;">
             <div>
               <strong>Loyalty Punch Card</strong>
@@ -511,226 +511,210 @@
             <span class="booking-badge">${completed}/3</span>
           </div>
         `;
-        return true;
+          return true;
       }
-
+      
       async function syncFromSupabase() {
-        const cached = loadStoredBookings();
-        const email = cached.find((b) => b.attendeeEmail)?.attendeeEmail;
-        if (!email) {
-          setDiscoveryBannerState({ unlocked: false, email: "" });
-          const banner = document.getElementById("loyalty-reward-banner");
-          if (banner) banner.innerHTML = "";
-          renderBookingsList(cached, false);
-          return;
-        }
-
-        const cleanEmail = email.toLowerCase().trim();
-        const { data, error } = await supabase
-          .from("bookings")
-          .select("cal_uid, title, start_time, attendee_email, status")
-          .eq("attendee_email", cleanEmail)
-          .neq("status", "CANCELLED")
-          .order("start_time", { ascending: true });
-
-        let listToRender = cached;
-        if (!error && Array.isArray(data) && data.length > 0) {
-          listToRender = data.map((row) => ({
-            uid: row.cal_uid,
-            title: row.title,
-            startTime: row.start_time,
-            attendeeEmail: row.attendee_email,
-            status: row.status
-          }));
-          saveStoredBookings(listToRender);
-        }
-
-        const discoveryDone = await hasCompletedDiscovery(cleanEmail);
-        setDiscoveryBannerState({ unlocked: discoveryDone, email: cleanEmail });
-
-        const hasBanner = await renderLoyaltyReward(cleanEmail);
-        renderBookingsList(listToRender, hasBanner);
-      }
-
-      async function callMarkDiscovery(payload, passcode) {
-        const res = await fetch(MARK_DISCOVERY_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: SUPABASE_ANON_KEY,
-            "x-admin-passcode": passcode
-          },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.error || `Request failed (${res.status})`);
-        }
-        return data;
-      }
-
-      function setNellyStatus(message) {
-        const el = document.getElementById("nelly-admin-status");
-        if (el) el.textContent = message;
-      }
-
-      function setNellyUnlockedUI(unlocked) {
-        const emailForm = document.getElementById("nelly-email-complete-form");
-        const lockBtn = document.getElementById("nelly-lock-btn");
-        if (emailForm) emailForm.hidden = !unlocked;
-        if (lockBtn) lockBtn.hidden = !unlocked;
-      }
-
-      async function refreshPendingDiscoveries(passcode) {
-        const listEl = document.getElementById("nelly-pending-list");
-        if (!listEl) return;
-
-        setNellyStatus("Loading pending discovery sessions...");
-        try {
-          const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
-          sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
-          setNellyUnlockedUI(true);
-
-          if (!bookings || bookings.length === 0) {
-            listEl.innerHTML = "";
-            setNellyStatus("No pending 15-minute discovery sessions.");
-            return;
+          const cached = loadStoredBookings();
+          const email = cached.find((b) => b.attendeeEmail)?.attendeeEmail;
+          if (!email) {
+              setDiscoveryBannerState({ unlocked: false, email: "" });
+              const banner = document.getElementById("loyalty-reward-banner");
+              if (banner) banner.innerHTML = "";
+              renderBookingsList(cached, false);
+              return;
           }
-
-          setNellyStatus(`${bookings.length} pending discovery session(s).`);
-          listEl.innerHTML = bookings
-            .map(
-              (b) => `
+	  
+          const cleanEmail = email.toLowerCase().trim();
+          const { data, error } = await supabase
+		.from("bookings")
+		.select("cal_uid, title, start_time, attendee_email, status")
+		.eq("attendee_email", cleanEmail)
+		.neq("status", "CANCELLED")
+		.order("start_time", { ascending: true });
+	  
+          let listToRender = cached;
+          if (!error && Array.isArray(data) && data.length > 0) {
+              listToRender = data.map((row) => ({
+		  uid: row.cal_uid,
+		  title: row.title,
+		  startTime: row.start_time,
+		  attendeeEmail: row.attendee_email,
+		  status: row.status
+              }));
+              saveStoredBookings(listToRender);
+          }
+	  
+          const discoveryDone = await hasCompletedDiscovery(cleanEmail);
+          setDiscoveryBannerState({ unlocked: discoveryDone, email: cleanEmail });
+	  
+          const hasBanner = await renderLoyaltyReward(cleanEmail);
+          renderBookingsList(listToRender, hasBanner);
+      }
+      
+      async function callMarkDiscovery(payload, passcode) {
+          const res = await fetch(MARK_DISCOVERY_URL, {
+              method: "POST",
+              headers: {
+		  "Content-Type": "application/json",
+		  apikey: SUPABASE_ANON_KEY,
+		  "x-admin-passcode": passcode
+              },
+              body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+              throw new Error(data.error || `Request failed (${res.status})`);
+          }
+          return data;
+      }
+      
+      function setNellyStatus(message) {
+          const el = document.getElementById("nelly-admin-status");
+          if (el) el.textContent = message;
+      }
+      
+      function setNellyUnlockedUI(unlocked) {
+          const emailForm = document.getElementById("nelly-email-complete-form");
+          const lockBtn = document.getElementById("nelly-lock-btn");
+          if (emailForm) emailForm.hidden = !unlocked;
+          if (lockBtn) lockBtn.hidden = !unlocked;
+      }
+      
+      async function refreshPendingDiscoveries(passcode) {
+          const listEl = document.getElementById("nelly-pending-list");
+          if (!listEl) return;
+	  
+          setNellyStatus("Loading pending discovery sessions...");
+          try {
+              const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
+              sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
+              setNellyUnlockedUI(true);
+	      
+              if (!bookings || bookings.length === 0) {
+		  listEl.innerHTML = "";
+		  setNellyStatus("No pending 15-minute discovery sessions.");
+		  return;
+              }
+	      
+              setNellyStatus(`${bookings.length} pending discovery session(s). Click an email to fill the box above.`);
+              listEl.innerHTML = bookings
+		  .map(
+		      (b) => `
                 <div class="saved-booking-card">
                   <div>
                     <strong>${b.attendee_name || b.attendee_email}</strong>
-                    <div class="saved-booking-meta">${b.attendee_email}</div>
+                    <div class="saved-booking-meta">
+                      <button
+                        type="button"
+                        class="btn-link"
+                        data-fill-email="${b.attendee_email}"
+                      >${b.attendee_email}</button>
+                    </div>
                     <div class="saved-booking-meta">${formatSessionDate(b.start_time)}</div>
                   </div>
-                  <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-complete-booking-id="${b.id}"
-                  >
-                    Mark Discovery Complete
-                  </button>
                 </div>
               `
-            )
-            .join("");
-        } catch (err) {
-          sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
-          setNellyUnlockedUI(false);
-          listEl.innerHTML = "";
-          setNellyStatus(err.message);
-        }
-      }
-
-      document.getElementById("nelly-unlock-form")?.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const passcode = document.getElementById("nelly-passcode-input")?.value?.trim() || "";
-        if (!passcode) return;
-        await refreshPendingDiscoveries(passcode);
-      });
-
-      document.getElementById("nelly-email-complete-form")?.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const passcode =
-          sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
-          document.getElementById("nelly-passcode-input")?.value?.trim() ||
-          "";
-        const emailInput = document.getElementById("nelly-client-email-input");
-        const clientEmail = emailInput?.value?.trim().toLowerCase() || "";
-        if (!passcode || !clientEmail) return;
-
-        setNellyStatus(`Marking discovery complete for ${clientEmail}...`);
-        try {
-          await callMarkDiscovery({ action: "mark_complete", clientEmail }, passcode);
-          if (emailInput) emailInput.value = "";
-          await refreshPendingDiscoveries(passcode);
-          await syncFromSupabase();
-          setNellyStatus(`Marked complete by Nelly for ${clientEmail}.`);
-        } catch (err) {
-          setNellyStatus(err.message);
-        }
-      });
-
-      document.getElementById("nelly-pending-list")?.addEventListener("click", async (e) => {
-        const btn = e.target.closest("[data-complete-booking-id]");
-        if (!btn) return;
-        const passcode =
-          sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
-          document.getElementById("nelly-passcode-input")?.value?.trim() ||
-          "";
-        const bookingId = Number(btn.getAttribute("data-complete-booking-id"));
-        if (!passcode || !bookingId) return;
-
-        btn.disabled = true;
-        try {
-          const { booking } = await callMarkDiscovery(
-            { action: "mark_complete", bookingId },
-            passcode
-          );
-          await refreshPendingDiscoveries(passcode);
-          await syncFromSupabase();
-          setNellyStatus(`Marked complete by Nelly for ${booking.attendee_email}.`);
-        } catch (err) {
-          btn.disabled = false;
-          setNellyStatus(err.message);
-        }
-      });
-
-      document.getElementById("nelly-lock-btn")?.addEventListener("click", () => {
-        sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
-        const passInput = document.getElementById("nelly-passcode-input");
-        const listEl = document.getElementById("nelly-pending-list");
-        if (passInput) passInput.value = "";
-        if (listEl) listEl.innerHTML = "";
-        setNellyUnlockedUI(false);
-        setNellyStatus("Locked.");
-      });
-
-      window.Cal?.("on", {
-        action: "bookingSuccessfulV2",
-        callback: (e) => {
-          const payload = e?.detail?.data || {};
-          const booking = payload.booking || payload;
-          const eventType = payload.eventType || {};
-          const attendee = Array.isArray(booking.attendees) ? booking.attendees[0] : {};
-
-          const entry = {
-            uid: booking.uid || String(Date.now()),
-            title: booking.title || eventType.title || "Yoga & Sound Session",
-            startTime: booking.startTime || booking.start || "",
-            attendeeEmail: attendee?.email || booking.responses?.email?.value || "",
-            status: booking.status || "ACCEPTED"
-          };
-
-          const existing = loadStoredBookings();
-          if (!existing.some((item) => item.uid === entry.uid)) {
-            existing.push(entry);
-            existing.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
-            saveStoredBookings(existing);
+		  )
+		  .join("");
+          } catch (err) {
+              sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+              setNellyUnlockedUI(false);
+              listEl.innerHTML = "";
+              setNellyStatus(err.message);
           }
-
-          renderBookingsList(existing);
-          setTimeout(syncFromSupabase, 1500);
-        }
+      }
+      
+      document.getElementById("nelly-unlock-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode = document.getElementById("nelly-passcode-input")?.value?.trim() || "";
+          if (!passcode) return;
+          await refreshPendingDiscoveries(passcode);
       });
-
+      
+      document.getElementById("nelly-email-complete-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+		sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+		document.getElementById("nelly-passcode-input")?.value?.trim() ||
+		"";
+          const emailInput = document.getElementById("nelly-client-email-input");
+          const clientEmail = emailInput?.value?.trim().toLowerCase() || "";
+          if (!passcode || !clientEmail) return;
+	  
+          setNellyStatus(`Marking discovery complete for ${clientEmail}...`);
+          try {
+              await callMarkDiscovery({ action: "mark_complete", clientEmail }, passcode);
+              if (emailInput) emailInput.value = "";
+              await refreshPendingDiscoveries(passcode);
+              await syncFromSupabase();
+              setNellyStatus(`Marked complete by Nelly for ${clientEmail}.`);
+          } catch (err) {
+              setNellyStatus(err.message);
+          }
+      });
+      
+      document.getElementById("nelly-pending-list")?.addEventListener("click", (e) => {
+          const fillBtn = e.target.closest("[data-fill-email]");
+          if (!fillBtn) return;
+          const emailInput = document.getElementById("nelly-client-email-input");
+          if (emailInput) {
+              emailInput.value = fillBtn.getAttribute("data-fill-email") || "";
+              emailInput.focus();
+          }
+      });
+      
+      document.getElementById("nelly-lock-btn")?.addEventListener("click", () => {
+          sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+          const passInput = document.getElementById("nelly-passcode-input");
+          const listEl = document.getElementById("nelly-pending-list");
+          if (passInput) passInput.value = "";
+          if (listEl) listEl.innerHTML = "";
+          setNellyUnlockedUI(false);
+          setNellyStatus("Locked.");
+      });
+      
+      window.Cal?.("on", {
+          action: "bookingSuccessfulV2",
+          callback: (e) => {
+              const payload = e?.detail?.data || {};
+              const booking = payload.booking || payload;
+              const eventType = payload.eventType || {};
+              const attendee = Array.isArray(booking.attendees) ? booking.attendees[0] : {};
+	      
+              const entry = {
+		  uid: booking.uid || String(Date.now()),
+		  title: booking.title || eventType.title || "Yoga & Sound Session",
+		  startTime: booking.startTime || booking.start || "",
+		  attendeeEmail: attendee?.email || booking.responses?.email?.value || "",
+		  status: booking.status || "ACCEPTED"
+              };
+	      
+              const existing = loadStoredBookings();
+              if (!existing.some((item) => item.uid === entry.uid)) {
+		  existing.push(entry);
+		  existing.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+		  saveStoredBookings(existing);
+              }
+	      
+              renderBookingsList(existing);
+              setTimeout(syncFromSupabase, 1500);
+          }
+      });
+      
       document.getElementById("book-another-btn")?.addEventListener("click", () => {
-        window.mountCalInline?.();
+          window.mountCalInline?.();
       });
-
+      
       document.getElementById("clear-bookings-btn")?.addEventListener("click", () => {
-        localStorage.removeItem(STORAGE_KEY);
-        setDiscoveryBannerState({ unlocked: false, email: "" });
-        const banner = document.getElementById("loyalty-reward-banner");
-        if (banner) banner.innerHTML = "";
-        renderBookingsList([], false);
+          localStorage.removeItem(STORAGE_KEY);
+          setDiscoveryBannerState({ unlocked: false, email: "" });
+          const banner = document.getElementById("loyalty-reward-banner");
+          if (banner) banner.innerHTML = "";
+          renderBookingsList([], false);
       });
-
+      
       syncFromSupabase();
-    </script>
+      </script> 
   </body>
 </html>
