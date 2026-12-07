@@ -145,6 +145,46 @@
             <div id="loyalty-reward-banner"></div>
             <div class="schedule-list" id="my-bookings-list"></div>
           </div>
+
+          <!-- Instructor-only discovery sign-off -->
+          <details class="card instructor-discovery-panel" style="margin-top: 2rem;">
+            <summary style="cursor: pointer; font-weight: 600;">
+              Instructor Check-In (Nelly)
+            </summary>
+            <div style="margin-top: 1rem;">
+              <p class="slot-meta" style="margin-bottom: 0.75rem;">
+                Enter your instructor passcode to load pending 15-minute discovery calls or unlock a client by email.
+              </p>
+              <form id="nelly-unlock-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                <input
+                  type="password"
+                  id="nelly-passcode-input"
+                  placeholder="Instructor passcode"
+                  autocomplete="current-password"
+                  required
+                />
+                <button type="submit" class="btn btn-secondary">Load Pending</button>
+                <button type="button" class="btn-link" id="nelly-lock-btn" hidden>Lock</button>
+              </form>
+
+              <form
+                id="nelly-email-complete-form"
+                hidden
+                style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem;"
+              >
+                <input
+                  type="email"
+                  id="nelly-client-email-input"
+                  placeholder="client@example.co.uk"
+                  required
+                />
+                <button type="submit" class="btn btn-primary">Mark Discovery Complete</button>
+              </form>
+
+              <p id="nelly-admin-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
+              <div id="nelly-pending-list" class="schedule-list" style="margin-top: 0.75rem;"></div>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -254,6 +294,8 @@
       const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
       const DISCOVERY_EVENT_TYPE_ID = 8163653;
       const STORAGE_KEY = "sln_client_bookings_v1";
+      const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
+      const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -509,6 +551,144 @@
         const hasBanner = await renderLoyaltyReward(cleanEmail);
         renderBookingsList(listToRender, hasBanner);
       }
+
+      async function callMarkDiscovery(payload, passcode) {
+        const res = await fetch(MARK_DISCOVERY_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_ANON_KEY,
+            "x-admin-passcode": passcode
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Request failed (${res.status})`);
+        }
+        return data;
+      }
+
+      function setNellyStatus(message) {
+        const el = document.getElementById("nelly-admin-status");
+        if (el) el.textContent = message;
+      }
+
+      function setNellyUnlockedUI(unlocked) {
+        const emailForm = document.getElementById("nelly-email-complete-form");
+        const lockBtn = document.getElementById("nelly-lock-btn");
+        if (emailForm) emailForm.hidden = !unlocked;
+        if (lockBtn) lockBtn.hidden = !unlocked;
+      }
+
+      async function refreshPendingDiscoveries(passcode) {
+        const listEl = document.getElementById("nelly-pending-list");
+        if (!listEl) return;
+
+        setNellyStatus("Loading pending discovery sessions...");
+        try {
+          const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
+          sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
+          setNellyUnlockedUI(true);
+
+          if (!bookings || bookings.length === 0) {
+            listEl.innerHTML = "";
+            setNellyStatus("No pending 15-minute discovery sessions.");
+            return;
+          }
+
+          setNellyStatus(`${bookings.length} pending discovery session(s).`);
+          listEl.innerHTML = bookings
+            .map(
+              (b) => `
+                <div class="saved-booking-card">
+                  <div>
+                    <strong>${b.attendee_name || b.attendee_email}</strong>
+                    <div class="saved-booking-meta">${b.attendee_email}</div>
+                    <div class="saved-booking-meta">${formatSessionDate(b.start_time)}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    data-complete-booking-id="${b.id}"
+                  >
+                    Mark Discovery Complete
+                  </button>
+                </div>
+              `
+            )
+            .join("");
+        } catch (err) {
+          sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+          setNellyUnlockedUI(false);
+          listEl.innerHTML = "";
+          setNellyStatus(err.message);
+        }
+      }
+
+      document.getElementById("nelly-unlock-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const passcode = document.getElementById("nelly-passcode-input")?.value?.trim() || "";
+        if (!passcode) return;
+        await refreshPendingDiscoveries(passcode);
+      });
+
+      document.getElementById("nelly-email-complete-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const passcode =
+          sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+          document.getElementById("nelly-passcode-input")?.value?.trim() ||
+          "";
+        const emailInput = document.getElementById("nelly-client-email-input");
+        const clientEmail = emailInput?.value?.trim().toLowerCase() || "";
+        if (!passcode || !clientEmail) return;
+
+        setNellyStatus(`Marking discovery complete for ${clientEmail}...`);
+        try {
+          await callMarkDiscovery({ action: "mark_complete", clientEmail }, passcode);
+          if (emailInput) emailInput.value = "";
+          await refreshPendingDiscoveries(passcode);
+          await syncFromSupabase();
+          setNellyStatus(`Marked complete by Nelly for ${clientEmail}.`);
+        } catch (err) {
+          setNellyStatus(err.message);
+        }
+      });
+
+      document.getElementById("nelly-pending-list")?.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-complete-booking-id]");
+        if (!btn) return;
+        const passcode =
+          sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+          document.getElementById("nelly-passcode-input")?.value?.trim() ||
+          "";
+        const bookingId = Number(btn.getAttribute("data-complete-booking-id"));
+        if (!passcode || !bookingId) return;
+
+        btn.disabled = true;
+        try {
+          const { booking } = await callMarkDiscovery(
+            { action: "mark_complete", bookingId },
+            passcode
+          );
+          await refreshPendingDiscoveries(passcode);
+          await syncFromSupabase();
+          setNellyStatus(`Marked complete by Nelly for ${booking.attendee_email}.`);
+        } catch (err) {
+          btn.disabled = false;
+          setNellyStatus(err.message);
+        }
+      });
+
+      document.getElementById("nelly-lock-btn")?.addEventListener("click", () => {
+        sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+        const passInput = document.getElementById("nelly-passcode-input");
+        const listEl = document.getElementById("nelly-pending-list");
+        if (passInput) passInput.value = "";
+        if (listEl) listEl.innerHTML = "";
+        setNellyUnlockedUI(false);
+        setNellyStatus("Locked.");
+      });
 
       window.Cal?.("on", {
         action: "bookingSuccessfulV2",
