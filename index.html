@@ -196,7 +196,7 @@
             <div class="card">
               <h3>Coming Straight from Work?</h3>
               <p>
-                No need for special gear—just wear comfortable layers and bring warm socks. Mats, blankets, and eye masks are provided for studio sessions.
+                No need for special yoga gear—just wear comfortable layers and bring warm socks. Mats, blankets, and eye masks are provided for studio sessions.
               </p>
             </div>
             <div class="card">
@@ -300,6 +300,123 @@
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+      let activeCalendarBooking = null;
+
+      function resolveEndTime(booking) {
+        if (booking.endTime) {
+          const endDt = new Date(booking.endTime);
+          if (!Number.isNaN(endDt.getTime())) return endDt;
+        }
+        const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
+        const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+        const isDiscovery = /15\s*min|discovery/i.test(booking.title || "");
+        const minutes = isDiscovery ? 15 : 60;
+        return new Date(safeStart.getTime() + minutes * 60000);
+      }
+
+      function formatUtcCompact(dateObj) {
+        return dateObj.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+      }
+
+      function escapeIcsText(str = "") {
+        return String(str)
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\r?\n/g, "\\n");
+      }
+
+      function buildGoogleCalendarUrl(booking, startDt, endDt) {
+        const params = new URLSearchParams({
+          action: "TEMPLATE",
+          text: booking.title || "Sounds Like Nel Session",
+          dates: `${formatUtcCompact(startDt)}/${formatUtcCompact(endDt)}`,
+          details: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+        });
+        return `https://calendar.google.com/calendar/render?${params.toString()}`;
+      }
+
+      function buildOutlookCalendarUrl(booking, startDt, endDt) {
+        const params = new URLSearchParams({
+          path: "/calendar/action/compose",
+          rru: "addevent",
+          subject: booking.title || "Sounds Like Nel Session",
+          startdt: startDt.toISOString(),
+          enddt: endDt.toISOString(),
+          body: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+        });
+        return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
+      }
+
+      function downloadIcsFile(booking, startDt, endDt) {
+        const uid = `${booking.uid || Date.now()}@soundslikenel.com`;
+        const icsContent = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//Sounds Like Nel//Booking//EN",
+          "BEGIN:VEVENT",
+          `UID:${escapeIcsText(uid)}`,
+          `DTSTAMP:${formatUtcCompact(new Date())}`,
+          `DTSTART:${formatUtcCompact(startDt)}`,
+          `DTEND:${formatUtcCompact(endDt)}`,
+          `SUMMARY:${escapeIcsText(booking.title || "Sounds Like Nel Session")}`,
+          "DESCRIPTION:Booked via Sounds Like Nel (London). Check your confirmation email for session details.",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ].join("\r\n");
+
+        const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "sounds-like-nel-session.ics";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function openAddToCalendarModal(booking) {
+        const modal = document.getElementById("add-to-calendar-modal");
+        const subtitle = document.getElementById("sln-cal-modal-subtitle");
+        const googleLink = document.getElementById("sln-cal-google-link");
+        const outlookLink = document.getElementById("sln-cal-outlook-link");
+        if (!modal || !googleLink || !outlookLink) return;
+
+        activeCalendarBooking = booking;
+        const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
+        const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+        const endDt = resolveEndTime({ ...booking, startTime: safeStart.toISOString() });
+
+        if (subtitle) {
+          subtitle.textContent = `${booking.title || "Session"} · ${formatSessionDate(safeStart.toISOString())}`;
+        }
+        googleLink.href = buildGoogleCalendarUrl(booking, safeStart, endDt);
+        outlookLink.href = buildOutlookCalendarUrl(booking, safeStart, endDt);
+        modal.hidden = false;
+      }
+
+      function closeAddToCalendarModal() {
+        const modal = document.getElementById("add-to-calendar-modal");
+        if (modal) modal.hidden = true;
+        activeCalendarBooking = null;
+      }
+
+      document.getElementById("sln-cal-modal-close")?.addEventListener("click", closeAddToCalendarModal);
+      document.getElementById("add-to-calendar-modal")?.addEventListener("click", (e) => {
+        if (e.target.id === "add-to-calendar-modal") closeAddToCalendarModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeAddToCalendarModal();
+      });
+      document.getElementById("sln-cal-apple-btn")?.addEventListener("click", () => {
+        if (!activeCalendarBooking) return;
+        const startDt = activeCalendarBooking.startTime ? new Date(activeCalendarBooking.startTime) : new Date();
+        const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+        const endDt = resolveEndTime({ ...activeCalendarBooking, startTime: safeStart.toISOString() });
+        downloadIcsFile(activeCalendarBooking, safeStart, endDt);
+      });
+
       function syncInstructorPanelVisibility(shouldScroll = false) {
         const panel = document.getElementById("nelly-instructor-panel");
         if (!panel) return;
@@ -397,18 +514,31 @@
         panel.hidden = false;
         listEl.innerHTML = bookings
           .map(
-            (b) => `
+            (b, idx) => `
               <div class="saved-booking-card">
                 <div>
                   <strong>${b.title}</strong>
                   <div class="saved-booking-meta">${formatSessionDate(b.startTime)}</div>
                   ${b.attendeeEmail ? `<div class="saved-booking-meta">Booked for: ${b.attendeeEmail}</div>` : ""}
+                  <button
+                    type="button"
+                    class="btn-link"
+                    data-open-cal-idx="${idx}"
+                    style="margin-top: 0.35rem; padding: 0;"
+                  >Add to calendar</button>
                 </div>
                 <span class="booking-badge">${b.status || "Confirmed"}</span>
               </div>
             `
           )
           .join("");
+
+        listEl.onclick = (e) => {
+          const btn = e.target.closest("[data-open-cal-idx]");
+          if (!btn) return;
+          const idx = Number(btn.getAttribute("data-open-cal-idx"));
+          if (bookings[idx]) openAddToCalendarModal(bookings[idx]);
+        };
       }
 
       async function hasCompletedDiscovery(email) {
@@ -545,7 +675,7 @@
         const cleanEmail = email.toLowerCase().trim();
         const { data, error } = await supabase
           .from("bookings")
-          .select("cal_uid, title, start_time, attendee_email, status")
+          .select("cal_uid, title, start_time, end_time, attendee_email, status")
           .eq("attendee_email", cleanEmail)
           .neq("status", "CANCELLED")
           .order("start_time", { ascending: true });
@@ -556,6 +686,7 @@
             uid: row.cal_uid,
             title: row.title,
             startTime: row.start_time,
+            endTime: row.end_time || "",
             attendeeEmail: row.attendee_email,
             status: row.status
           }));
@@ -709,6 +840,7 @@
             uid: booking.uid || String(Date.now()),
             title: booking.title || eventType.title || "Yoga & Sound Session",
             startTime: booking.startTime || booking.start || "",
+            endTime: booking.endTime || booking.end || "",
             attendeeEmail: attendee?.email || booking.responses?.email?.value || "",
             status: booking.status || "ACCEPTED"
           };
@@ -721,6 +853,7 @@
           }
 
           renderBookingsList(existing);
+          openAddToCalendarModal(entry);
           setTimeout(syncFromSupabase, 1500);
         }
       });
@@ -739,5 +872,100 @@
 
       syncFromSupabase();
     </script>
+
+    <!-- Add to Calendar Modal -->
+    <div
+      id="add-to-calendar-modal"
+      class="sln-cal-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sln-cal-modal-title"
+      hidden
+    >
+      <div class="sln-cal-modal-card">
+        <div class="sln-cal-modal-header">
+          <div>
+            <h3 id="sln-cal-modal-title" style="margin: 0;">Add to calendar</h3>
+            <p id="sln-cal-modal-subtitle" class="slot-meta" style="margin: 0.25rem 0 0;"></p>
+          </div>
+          <button
+            type="button"
+            id="sln-cal-modal-close"
+            class="btn-link"
+            aria-label="Close modal"
+            style="font-size: 1.25rem; line-height: 1; text-decoration: none;"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="sln-cal-modal-options">
+          <button type="button" id="sln-cal-apple-btn" class="btn btn-secondary sln-cal-option-btn">
+            Apple Calendar (.ics)
+          </button>
+          <a
+            id="sln-cal-google-link"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary sln-cal-option-btn"
+          >
+            Google Calendar
+          </a>
+          <a
+            id="sln-cal-outlook-link"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary sln-cal-option-btn"
+          >
+            Microsoft Outlook
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      .sln-cal-modal-backdrop[hidden] {
+        display: none;
+      }
+      .sln-cal-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 9999;
+      }
+      .sln-cal-modal-card {
+        background: #fff;
+        color: inherit;
+        border-radius: 12px;
+        width: 100%;
+        max-width: 380px;
+        padding: 1.25rem;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+      }
+      .sln-cal-modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
+      }
+      .sln-cal-modal-options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .sln-cal-option-btn {
+        width: 100%;
+        text-align: center;
+        text-decoration: none;
+        box-sizing: border-box;
+      }
+    </style>
   </body>
 </html>
