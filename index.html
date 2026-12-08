@@ -293,7 +293,7 @@
       });
     </script>
 
-<script>
+    <script>
       (function () {
         const SUPABASE_URL = "https://bcpngjwhziiyyimvaqjd.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
@@ -430,12 +430,39 @@
             .replace(/\r?\n/g, "\\n");
         }
 
+        function buildCalendarDescription(booking) {
+          const lines = [
+            "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+          ];
+
+          const rescheduleUrl =
+            booking?.rescheduleUrl ||
+            booking?.reschedule_url ||
+            booking?.urls?.reschedule ||
+            (booking?.uid ? `https://app.cal.com/reschedule/${encodeURIComponent(booking.uid)}` : "");
+
+          const cancelUrl =
+            booking?.cancelUrl ||
+            booking?.cancel_url ||
+            booking?.urls?.cancel ||
+            (booking?.uid ? `https://app.cal.com/cancel/${encodeURIComponent(booking.uid)}` : "");
+
+          if (rescheduleUrl) {
+            lines.push(`Reschedule: ${rescheduleUrl}`);
+          }
+          if (cancelUrl) {
+            lines.push(`Cancel: ${cancelUrl}`);
+          }
+
+          return lines.join("\n");
+        }
+
         function buildGoogleCalendarUrl(booking, startDt, endDt) {
           const params = new URLSearchParams({
             action: "TEMPLATE",
             text: booking.title || "Sounds Like Nel Session",
             dates: `${formatUtcCompact(startDt)}/${formatUtcCompact(endDt)}`,
-            details: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+            details: buildCalendarDescription(booking)
           });
           return `https://calendar.google.com/calendar/render?${params.toString()}`;
         }
@@ -447,7 +474,7 @@
             subject: booking.title || "Sounds Like Nel Session",
             startdt: startDt.toISOString(),
             enddt: endDt.toISOString(),
-            body: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+            body: buildCalendarDescription(booking)
           });
           return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
         }
@@ -464,7 +491,7 @@
             `DTSTART:${formatUtcCompact(startDt)}`,
             `DTEND:${formatUtcCompact(endDt)}`,
             `SUMMARY:${escapeIcsText(booking.title || "Sounds Like Nel Session")}`,
-            "DESCRIPTION:Booked via Sounds Like Nel (London). Check your confirmation email for session details.",
+            `DESCRIPTION:${escapeIcsText(buildCalendarDescription(booking))}`,
             "END:VEVENT",
             "END:VCALENDAR"
           ].join("\r\n");
@@ -507,9 +534,17 @@
           activeCalendarBooking = null;
         }
 
-        document.getElementById("sln-cal-modal-close")?.addEventListener("click", closeAddToCalendarModal);
-        document.getElementById("add-to-calendar-modal")?.addEventListener("click", (e) => {
-          if (e.target.id === "add-to-calendar-modal") closeAddToCalendarModal();
+        document.addEventListener("click", (e) => {
+          const closeBtn = e.target.closest("#sln-cal-modal-close");
+          if (closeBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAddToCalendarModal();
+            return;
+          }
+          if (e.target && e.target.id === "add-to-calendar-modal") {
+            closeAddToCalendarModal();
+          }
         });
         document.addEventListener("keydown", (e) => {
           if (e.key === "Escape") closeAddToCalendarModal();
@@ -774,14 +809,23 @@
                 .order("start_time", { ascending: true });
 
               if (!error && Array.isArray(data)) {
-                const serverList = data.map((row) => ({
-                  uid: row.cal_uid,
-                  title: row.title,
-                  startTime: row.start_time,
-                  endTime: row.end_time || "",
-                  attendeeEmail: row.attendee_email,
-                  status: row.status
-                }));
+                const cachedByUid = new Map(
+                  cached.filter((item) => item?.uid).map((item) => [item.uid, item])
+                );
+
+                const serverList = data.map((row) => {
+                  const prev = cachedByUid.get(row.cal_uid);
+                  return {
+                    uid: row.cal_uid,
+                    title: row.title,
+                    startTime: row.start_time,
+                    endTime: row.end_time || "",
+                    attendeeEmail: row.attendee_email,
+                    status: row.status,
+                    rescheduleUrl: prev?.rescheduleUrl || "",
+                    cancelUrl: prev?.cancelUrl || ""
+                  };
+                });
 
                 const serverUids = new Set(serverList.map((item) => item.uid));
                 const pendingLocal = cached.filter(
@@ -967,7 +1011,11 @@
               startTime: booking.startTime || booking.start || "",
               endTime: booking.endTime || booking.end || "",
               attendeeEmail,
-              status: booking.status || "ACCEPTED"
+              status: booking.status || "ACCEPTED",
+              rescheduleUrl:
+                booking.rescheduleUrl || payload.rescheduleUrl || booking.urls?.reschedule || "",
+              cancelUrl:
+                booking.cancelUrl || payload.cancelUrl || booking.urls?.cancel || ""
             };
 
             const existing = loadStoredBookings();

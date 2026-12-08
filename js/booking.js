@@ -77,6 +77,33 @@ function escapeIcsText(str = "") {
     .replace(/\r?\n/g, "\\n");
 }
 
+function buildCalendarDescription(booking) {
+  const lines = [
+    "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+  ];
+
+  const rescheduleUrl =
+    booking?.rescheduleUrl ||
+    booking?.reschedule_url ||
+    booking?.urls?.reschedule ||
+    (booking?.uid ? `https://app.cal.com/reschedule/${encodeURIComponent(booking.uid)}` : "");
+
+  const cancelUrl =
+    booking?.cancelUrl ||
+    booking?.cancel_url ||
+    booking?.urls?.cancel ||
+    (booking?.uid ? `https://app.cal.com/cancel/${encodeURIComponent(booking.uid)}` : "");
+
+  if (rescheduleUrl) {
+    lines.push(`Reschedule: ${rescheduleUrl}`);
+  }
+  if (cancelUrl) {
+    lines.push(`Cancel: ${cancelUrl}`);
+  }
+
+  return lines.join("\n");
+}
+
 export function buildGoogleCalendarUrl(booking) {
   const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
   const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
@@ -86,7 +113,7 @@ export function buildGoogleCalendarUrl(booking) {
     action: "TEMPLATE",
     text: booking.title || "Sounds Like Nel Session",
     dates: `${formatUtcCompact(safeStart)}/${formatUtcCompact(endDt)}`,
-    details: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+    details: buildCalendarDescription(booking)
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
@@ -102,7 +129,7 @@ export function buildOutlookCalendarUrl(booking) {
     subject: booking.title || "Sounds Like Nel Session",
     startdt: safeStart.toISOString(),
     enddt: endDt.toISOString(),
-    body: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+    body: buildCalendarDescription(booking)
   });
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
 }
@@ -123,7 +150,7 @@ export function downloadIcsFile(booking) {
     `DTSTART:${formatUtcCompact(safeStart)}`,
     `DTEND:${formatUtcCompact(endDt)}`,
     `SUMMARY:${escapeIcsText(booking.title || "Sounds Like Nel Session")}`,
-    "DESCRIPTION:Booked via Sounds Like Nel (London). Check your confirmation email for session details.",
+    `DESCRIPTION:${escapeIcsText(buildCalendarDescription(booking))}`,
     "END:VEVENT",
     "END:VCALENDAR"
   ].join("\r\n");
