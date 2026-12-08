@@ -1,719 +1,1078 @@
-<script>
-      (function () {
-        const SUPABASE_URL = "https://bcpngjwhziiyyimvaqjd.supabase.co";
-        const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
-        const DISCOVERY_EVENT_TYPE_ID = 8163653;
-        const STORAGE_KEY = "sln_client_bookings_v1";
-        const LAST_EMAIL_KEY = "sln_last_client_email_v1";
-        const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
-        const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
-        const INSTRUCTOR_HASHES = new Set(["#instructor", "#nelly"]);
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sounds Like Nel | Sound Therapy — London</title>
+    <link rel="stylesheet" href="css/variables.css" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/modal.css" />
+    <link rel="icon" href="assets/images/SLN_Icon_Aqua_RGB.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="assets/images/SLN_Icon_Aqua_RGB.png" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-container">
+        <a href="#" class="logo" aria-label="Sounds Like Nel">
+          <img
+            src="assets/images/SLN_Logo_Aqua_RGB.png"
+            alt="Sounds Like Nel"
+            class="brand-logo"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+          />
+          <span class="brand-logo-fallback" style="display:none;">Sounds Like Nel</span>
+        </a>
 
-        let supabase = null;
-        let supabasePromise = null;
-        let activeCalendarBooking = null;
+        <nav class="nav-links">
+          <a href="#about">About &amp; Qualifications</a>
+          <a href="#offerings">Sessions</a>
+          <a href="#schedule">Evening &amp; Weekend Schedule</a>
+          <a href="#faq">What to Expect</a>
+        </nav>
 
-        async function getSupabase() {
-          if (supabase) return supabase;
-          if (!supabasePromise) {
-            supabasePromise = (async () => {
-              const cdns = [
-                "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
-                "https://esm.sh/@supabase/supabase-js@2"
-              ];
-              for (const url of cdns) {
-                try {
-                  const mod = await import(url);
-                  if (mod?.createClient) {
-                    supabase = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-                      auth: {
-                        storageKey: "sln_supabase_auth_v1",
-                        persistSession: false
-                      }
-                    });
-                    return supabase;
-                  }
-                } catch (err) {
-                  console.warn("Supabase module load fallback:", url, err);
-                }
-              }
-              return null;
-            })();
-          }
-          return supabasePromise;
-        }
+        <div class="auth-controls" id="auth-controls"></div>
+      </div>
+    </header>
 
-        function extractAttendeeEmail(payload, booking) {
-          const attendeeObj = Array.isArray(booking?.attendees)
-            ? booking.attendees[0]
-            : booking?.attendee || {};
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container">
+          <p class="eyebrow">London &bull; Evening &amp; Weekend Sessions</p>
+          <h1>Sound Baths &amp; Restorative Sound Therapy to Quiet a Busy Mind</h1>
+          <p class="subtitle">
+            Therapeutic acoustic immersion and gentle movement designed to help you transition out of work mode and into deep rest.
+          </p>
+          <a href="#schedule" class="btn btn-primary">View Schedule &amp; Reserve</a>
+        </div>
+      </section>
 
-          const candidates = [
-            attendeeObj?.email,
-            booking?.attendeeEmail,
-            booking?.email,
-            booking?.responses?.email?.value,
-            booking?.responses?.email,
-            payload?.responses?.email?.value,
-            payload?.responses?.email,
-            payload?.attendee?.email
-          ];
+      <!-- Qualifications & Photos -->
+      <section id="about" class="section">
+        <div class="container grid-2">
+          <div>
+            <h2 id="instructor-headline">Certified Sound Practitioner</h2>
+            <p id="instructor-bio" style="margin-bottom: 1rem;"></p>
+            <ul class="credentials-list" id="credentials-list"></ul>
 
-          for (const c of candidates) {
-            if (typeof c === "string" && c.trim().includes("@")) {
-              return c.trim().toLowerCase();
-            }
-          }
-          return "";
-        }
-
-        function saveLastEmail(email) {
-          if (!email) return;
-          try {
-            localStorage.setItem(LAST_EMAIL_KEY, email.trim().toLowerCase());
-          } catch {}
-        }
-
-        function loadLastEmail() {
-          try {
-            return (localStorage.getItem(LAST_EMAIL_KEY) || "").trim().toLowerCase();
-          } catch {
-            return "";
-          }
-        }
-
-        function loadStoredBookings() {
-          try {
-            return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-          } catch {
-            return [];
-          }
-        }
-
-        function saveStoredBookings(list) {
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-          } catch {}
-        }
-
-        function formatSessionDate(isoString) {
-          if (!isoString) return "Scheduled session";
-          const dt = new Date(isoString);
-          if (Number.isNaN(dt.getTime())) return isoString;
-          return dt.toLocaleString(undefined, {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZoneName: "short"
-          });
-        }
-
-        function resolveEndTime(booking) {
-          if (booking.endTime) {
-            const endDt = new Date(booking.endTime);
-            if (!Number.isNaN(endDt.getTime())) return endDt;
-          }
-          const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
-          const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
-          const isDiscovery = /15\s*min|discovery/i.test(booking.title || "");
-          const minutes = isDiscovery ? 15 : 60;
-          return new Date(safeStart.getTime() + minutes * 60000);
-        }
-
-        function formatUtcCompact(dateObj) {
-          return dateObj.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-        }
-
-        function escapeIcsText(str = "") {
-          return String(str)
-            .replace(/\\/g, "\\\\")
-            .replace(/;/g, "\\;")
-            .replace(/,/g, "\\,")
-            .replace(/\r?\n/g, "\\n");
-        }
-
-        function buildGoogleCalendarUrl(booking, startDt, endDt) {
-          const params = new URLSearchParams({
-            action: "TEMPLATE",
-            text: booking.title || "Sounds Like Nel Session",
-            dates: `${formatUtcCompact(startDt)}/${formatUtcCompact(endDt)}`,
-            details: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
-          });
-          return `https://calendar.google.com/calendar/render?${params.toString()}`;
-        }
-
-        function buildOutlookCalendarUrl(booking, startDt, endDt) {
-          const params = new URLSearchParams({
-            path: "/calendar/action/compose",
-            rru: "addevent",
-            subject: booking.title || "Sounds Like Nel Session",
-            startdt: startDt.toISOString(),
-            enddt: endDt.toISOString(),
-            body: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
-          });
-          return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
-        }
-
-        function downloadIcsFile(booking, startDt, endDt) {
-          const uid = `${booking.uid || Date.now()}@soundslikenel.com`;
-          const icsContent = [
-            "BEGIN:VCALENDAR",
-            "VERSION:2.0",
-            "PRODID:-//Sounds Like Nel//Booking//EN",
-            "BEGIN:VEVENT",
-            `UID:${escapeIcsText(uid)}`,
-            `DTSTAMP:${formatUtcCompact(new Date())}`,
-            `DTSTART:${formatUtcCompact(startDt)}`,
-            `DTEND:${formatUtcCompact(endDt)}`,
-            `SUMMARY:${escapeIcsText(booking.title || "Sounds Like Nel Session")}`,
-            "DESCRIPTION:Booked via Sounds Like Nel (London). Check your confirmation email for session details.",
-            "END:VEVENT",
-            "END:VCALENDAR"
-          ].join("\r\n");
-
-          const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = "sounds-like-nel-session.ics";
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        }
-
-        function openAddToCalendarModal(booking) {
-          if (!booking || (booking.status || "").toUpperCase() === "CANCELLED") return;
-          const modal = document.getElementById("add-to-calendar-modal");
-          const subtitle = document.getElementById("sln-cal-modal-subtitle");
-          const googleLink = document.getElementById("sln-cal-google-link");
-          const outlookLink = document.getElementById("sln-cal-outlook-link");
-          if (!modal || !googleLink || !outlookLink) return;
-
-          activeCalendarBooking = booking;
-          const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
-          const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
-          const endDt = resolveEndTime({ ...booking, startTime: safeStart.toISOString() });
-
-          if (subtitle) {
-            subtitle.textContent = `${booking.title || "Session"} · ${formatSessionDate(safeStart.toISOString())}`;
-          }
-          googleLink.href = buildGoogleCalendarUrl(booking, safeStart, endDt);
-          outlookLink.href = buildOutlookCalendarUrl(booking, safeStart, endDt);
-          modal.hidden = false;
-        }
-
-        function closeAddToCalendarModal() {
-          const modal = document.getElementById("add-to-calendar-modal");
-          if (modal) modal.hidden = true;
-          activeCalendarBooking = null;
-        }
-
-        document.getElementById("sln-cal-modal-close")?.addEventListener("click", closeAddToCalendarModal);
-        document.getElementById("add-to-calendar-modal")?.addEventListener("click", (e) => {
-          if (e.target.id === "add-to-calendar-modal") closeAddToCalendarModal();
-        });
-        document.addEventListener("keydown", (e) => {
-          if (e.key === "Escape") closeAddToCalendarModal();
-        });
-        document.getElementById("sln-cal-apple-btn")?.addEventListener("click", () => {
-          if (!activeCalendarBooking) return;
-          const startDt = activeCalendarBooking.startTime ? new Date(activeCalendarBooking.startTime) : new Date();
-          const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
-          const endDt = resolveEndTime({ ...activeCalendarBooking, startTime: safeStart.toISOString() });
-          downloadIcsFile(activeCalendarBooking, safeStart, endDt);
-        });
-
-        function syncInstructorPanelVisibility(shouldScroll = false) {
-          const panel = document.getElementById("nelly-instructor-panel");
-          if (!panel) return;
-          const hash = (window.location.hash || "").toLowerCase();
-          const isInstructor = INSTRUCTOR_HASHES.has(hash);
-          panel.hidden = !isInstructor;
-          if (isInstructor) {
-            panel.open = true;
-            if (shouldScroll) {
-              panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }
-          }
-        }
-
-        window.addEventListener("hashchange", () => syncInstructorPanelVisibility(true));
-        syncInstructorPanelVisibility(false);
-
-        function setDiscoveryBannerState({ unlocked, email = "" }) {
-          const banner = document.getElementById("discovery-gate-banner");
-          const calWrapper = document.getElementById("my-cal-inline");
-          if (!banner || !calWrapper) return;
-
-          if (unlocked) {
-            banner.classList.add("discovery-gate-banner--unlocked");
-            banner.innerHTML = `
-              <div>
-                <div class="discovery-gate-status">Discovery Completed</div>
-                <strong>Paid Sessions Unlocked</strong>
-                <p class="slot-meta">
-                  Your 15-minute discovery session with Nelly is marked complete${email ? ` for ${email}` : ""}.
-                </p>
+            <div class="card" style="margin-top: 1.5rem;">
+              <div class="photo-frame">
+                <img
+                  src="assets/images/NelPortrait.jpg"
+                  alt="Nel, Certified Sound Practitioner in London"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+                />
+                <div class="photo-placeholder" style="display:none;">
+                  <span>Photo slot 2: <code>assets/images/NelPortrait.jpg</code></span>
+                </div>
               </div>
-            `;
-            calWrapper.classList.remove("cal-embed-wrapper--locked");
-          } else {
-            banner.classList.remove("discovery-gate-banner--unlocked");
-            banner.innerHTML = `
-              <div>
-                <div class="discovery-gate-status">Step 1 Required</div>
-                <strong>15-Minute Discovery Session Required Before Paid Bookings</strong>
-                <p class="slot-meta">
-                  Your first meeting must be a 15-minute discovery session marked complete by Nelly before paid sessions can be reserved.
-                </p>
+              <p class="slot-meta" style="margin-top: 0.6rem;">
+                Nel — Sound Practitioner &amp; evening/weekend host in London
+              </p>
+            </div>
+          </div>
+
+          <div class="card highlight-card">
+            <div class="photo-frame">
+              <img
+                src="assets/images/SoundBowls.jpg"
+                alt="Crystal and Himalayan singing bowls used during Sounds Like Nel sessions"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+              />
+              <div class="photo-placeholder" style="display:none;">
+                <span>Photo slot 1: <code>assets/images/SoundBowls.jpg</code></span>
               </div>
-            `;
-            calWrapper.classList.toggle("cal-embed-wrapper--locked", Boolean(email));
+            </div>
+            <h3 style="margin-top: 1rem;">Instruments &amp; Approach</h3>
+            <p class="slot-meta" style="margin-top: 0.35rem;">
+              Sessions combine breath-led restorative postures with live harmonic frequencies to encourage alpha and theta brainwave states.
+            </p>
+            <ul class="tag-list">
+              <li>Crystal Singing Bowls</li>
+              <li>Himalayan Bowls</li>
+              <li>Gong Resonance</li>
+              <li>Chimes &amp; Tuning Forks</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Offerings -->
+      <section id="offerings" class="section section-alt">
+        <div class="container">
+          <h2>Session Formats</h2>
+          <p class="section-intro">
+            Available weekday evenings and weekends in London or live online. Introductory rates shared upon registration.
+          </p>
+          <div class="cards-grid" id="offerings-grid"></div>
+        </div>
+      </section>
+
+      <!-- Schedule & Live Cal.com Booking -->
+      <section id="schedule" class="section">
+        <div class="container">
+          <h2>Evening &amp; Weekend Schedule</h2>
+          <p class="section-intro">
+            Select a session below to view live UK availability and reserve your spot.
+          </p>
+
+          <div id="discovery-gate-banner" class="discovery-gate-banner">
+            <div>
+              <div class="discovery-gate-status">Step 1 Required</div>
+              <strong>15-Minute Discovery Session Required Before Paid Bookings</strong>
+              <p class="slot-meta">
+                Your first meeting must be a 15-minute discovery session marked complete by Nelly before paid sessions can be reserved.
+              </p>
+            </div>
+          </div>
+
+          <div id="my-cal-inline" class="cal-embed-wrapper"></div>
+
+          <div class="cal-actions">
+            <button type="button" class="btn btn-secondary" id="book-another-btn">
+              + Book Another Session
+            </button>
+          </div>
+
+          <div class="my-bookings-panel" id="my-bookings-panel" hidden>
+            <div class="my-bookings-header">
+              <h3>Your Upcoming Sessions</h3>
+              <button type="button" class="btn-link" id="clear-bookings-btn">Clear history</button>
+            </div>
+            <p class="my-bookings-note">
+              Confirmation emails and calendar invites with reschedule/cancel links have also been sent to your inbox.
+            </p>
+            <div id="loyalty-reward-banner"></div>
+            <div class="schedule-list" id="my-bookings-list"></div>
+          </div>
+
+          <!-- Instructor-only discovery sign-off (revealed via #instructor or #nelly) -->
+          <details id="nelly-instructor-panel" class="card instructor-discovery-panel" style="margin-top: 2rem;" hidden>
+            <summary style="cursor: pointer; font-weight: 600;">
+              Instructor Check-In (Nelly)
+            </summary>
+            <div style="margin-top: 1rem;">
+              <p class="slot-meta" style="margin-bottom: 0.75rem;">
+                Enter your instructor passcode to load pending 15-minute discovery calls or unlock a client by email.
+              </p>
+              <form id="nelly-unlock-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                <input
+                  type="password"
+                  id="nelly-passcode-input"
+                  placeholder="Instructor passcode"
+                  autocomplete="current-password"
+                  required
+                />
+                <button type="submit" class="btn btn-secondary">Load Pending</button>
+                <button type="button" class="btn-link" id="nelly-lock-btn" hidden>Lock</button>
+              </form>
+
+              <form
+                id="nelly-email-complete-form"
+                hidden
+                style="margin-top: 0.75rem;"
+              >
+                <input
+                  type="email"
+                  id="nelly-client-email-input"
+                  placeholder="client@example.co.uk"
+                  required
+                />
+                <button type="submit" class="btn btn-primary">Mark Discovery Complete</button>
+              </form>
+
+              <p id="nelly-admin-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
+              <div id="nelly-pending-list" class="schedule-list" style="margin-top: 0.75rem;"></div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="section section-alt">
+        <div class="container">
+          <h2>Good to Know</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Coming Straight from Work?</h3>
+              <p>
+                No need for special yoga gear—just wear comfortable layers and bring warm socks. Mats, blankets, and eye masks are provided for studio sessions.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Health &amp; Suitability</h3>
+              <p>
+                Suitable for complete beginners. Please let Nel know before booking if you are in your first trimester of pregnancy, have a pacemaker, or experience sound-induced epilepsy.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-brand-row">
+          <a href="#" class="logo" aria-label="Sounds Like Nel">
+            <img
+              src="assets/images/SLN_Icon_Aqua_RGB.png"
+              alt="Sounds Like Nel"
+              class="brand-logo brand-logo--footer"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+            />
+            <span class="brand-logo-fallback" style="display:none;">Sounds Like Nel</span>
+          </a>
+          <p>&copy; 2026 Sounds Like Nel (soundslikenel.com) &bull; London, UK</p>
+        </div>
+      </div>
+    </footer>
+
+    <script type="text/javascript">
+      (function (C, A, L) {
+        let p = function (a, ar) { a.q.push(ar); };
+        let d = C.document;
+        C.Cal = C.Cal || function () {
+          let cal = C.Cal;
+          let ar = arguments;
+          if (!cal.loaded) {
+            cal.ns = {};
+            cal.q = cal.q || [];
+            d.head.appendChild(d.createElement("script")).src = A;
+            cal.loaded = true;
           }
-        }
-
-        function renderBookingsList(items, hasLoyaltyBanner = false) {
-          const panel = document.getElementById("my-bookings-panel");
-          const listEl = document.getElementById("my-bookings-list");
-          if (!panel || !listEl) return;
-
-          const bookings = (items || []).filter(
-            (b) => (b.status || "").toUpperCase() !== "CANCELLED"
-          );
-
-          if (bookings.length === 0 && !hasLoyaltyBanner) {
-            panel.hidden = true;
-            listEl.innerHTML = "";
+          if (ar[0] === L) {
+            const api = function () { p(api, arguments); };
+            const namespace = ar[1];
+            api.q = api.q || [];
+            if (typeof namespace === "string") {
+              cal.ns[namespace] = cal.ns[namespace] || api;
+              p(cal.ns[namespace], ar);
+              p(cal, ["initNamespace", namespace]);
+            } else {
+              p(cal, ar);
+            }
             return;
           }
+          p(cal, ar);
+        };
+      })(window, "https://app.cal.com/embed/embed.js", "init");
 
-          panel.hidden = false;
-          panel.removeAttribute("hidden");
-          listEl.innerHTML = bookings
-            .map(
-              (b, idx) => `
-                <div class="saved-booking-card">
-                  <div>
-                    <strong>${b.title}</strong>
-                    <div class="saved-booking-meta">${formatSessionDate(b.startTime)}</div>
-                    ${b.attendeeEmail ? `<div class="saved-booking-meta">Booked for: ${b.attendeeEmail}</div>` : ""}
-                    <button
-                      type="button"
-                      class="btn-link"
-                      data-open-cal-idx="${idx}"
-                      style="margin-top: 0.35rem; padding: 0;"
-                    >Add to calendar</button>
-                  </div>
-                  <span class="booking-badge">${b.status || "Confirmed"}</span>
-                </div>
-              `
-            )
-            .join("");
+      const CAL_LINK = "nelly-fernandez-kzmccp";
+      window.CAL_LINK = CAL_LINK;
 
-          listEl.onclick = (e) => {
-            const btn = e.target.closest("[data-open-cal-idx]");
-            if (!btn) return;
-            const idx = Number(btn.getAttribute("data-open-cal-idx"));
-            if (bookings[idx]) openAddToCalendarModal(bookings[idx]);
-          };
+      Cal("init", { origin: "https://app.cal.com" });
+
+      function mountCalInline() {
+        const oldEl = document.getElementById("my-cal-inline");
+        if (!oldEl) return;
+        const freshEl = oldEl.cloneNode(false);
+        oldEl.replaceWith(freshEl);
+        Cal("inline", {
+          elementOrSelector: "#my-cal-inline",
+          calLink: CAL_LINK,
+          config: { layout: "month_view", theme: "light" }
+        });
+      }
+
+      window.mountCalInline = mountCalInline;
+      mountCalInline();
+
+      Cal("ui", {
+        theme: "light",
+        cssVarsPerTheme: {
+          light: {
+            "cal-brand": "#648989"
+          }
+        },
+        hideEventTypeDetails: false,
+        layout: "month_view"
+      });
+
+      document.getElementById("book-another-btn")?.addEventListener("click", () => {
+        window.mountCalInline?.();
+      });
+    </script>
+
+    <script type="module">
+      import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+      const SUPABASE_URL = "https://bcpngjwhziiyyimvaqjd.supabase.co";
+      const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
+      const DISCOVERY_EVENT_TYPE_ID = 8163653;
+      const STORAGE_KEY = "sln_client_bookings_v1";
+      const LAST_EMAIL_KEY = "sln_last_client_email_v1";
+      const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
+      const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
+      const INSTRUCTOR_HASHES = new Set(["#instructor", "#nelly"]);
+
+      const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          storageKey: "sln_supabase_auth_v1",
+          persistSession: false
+        }
+      });
+
+      let activeCalendarBooking = null;
+
+      function extractAttendeeEmail(payload, booking) {
+        const attendeeObj = Array.isArray(booking?.attendees)
+          ? booking.attendees[0]
+          : booking?.attendee || {};
+
+        const candidates = [
+          attendeeObj?.email,
+          booking?.attendeeEmail,
+          booking?.email,
+          booking?.responses?.email?.value,
+          booking?.responses?.email,
+          payload?.responses?.email?.value,
+          payload?.responses?.email,
+          payload?.attendee?.email
+        ];
+
+        for (const c of candidates) {
+          if (typeof c === "string" && c.trim().includes("@")) {
+            return c.trim().toLowerCase();
+          }
+        }
+        return "";
+      }
+
+      function saveLastEmail(email) {
+        if (!email) return;
+        try {
+          localStorage.setItem(LAST_EMAIL_KEY, email.trim().toLowerCase());
+        } catch {}
+      }
+
+      function loadLastEmail() {
+        try {
+          return (localStorage.getItem(LAST_EMAIL_KEY) || "").trim().toLowerCase();
+        } catch {
+          return "";
+        }
+      }
+
+      function resolveEndTime(booking) {
+        if (booking.endTime) {
+          const endDt = new Date(booking.endTime);
+          if (!Number.isNaN(endDt.getTime())) return endDt;
+        }
+        const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
+        const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+        const isDiscovery = /15\s*min|discovery/i.test(booking.title || "");
+        const minutes = isDiscovery ? 15 : 60;
+        return new Date(safeStart.getTime() + minutes * 60000);
+      }
+
+      function formatUtcCompact(dateObj) {
+        return dateObj.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+      }
+
+      function escapeIcsText(str = "") {
+        return String(str)
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\r?\n/g, "\\n");
+      }
+
+      function buildGoogleCalendarUrl(booking, startDt, endDt) {
+        const params = new URLSearchParams({
+          action: "TEMPLATE",
+          text: booking.title || "Sounds Like Nel Session",
+          dates: `${formatUtcCompact(startDt)}/${formatUtcCompact(endDt)}`,
+          details: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+        });
+        return `https://calendar.google.com/calendar/render?${params.toString()}`;
+      }
+
+      function buildOutlookCalendarUrl(booking, startDt, endDt) {
+        const params = new URLSearchParams({
+          path: "/calendar/action/compose",
+          rru: "addevent",
+          subject: booking.title || "Sounds Like Nel Session",
+          startdt: startDt.toISOString(),
+          enddt: endDt.toISOString(),
+          body: "Booked via Sounds Like Nel (London). Check your confirmation email for session details."
+        });
+        return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
+      }
+
+      function downloadIcsFile(booking, startDt, endDt) {
+        const uid = `${booking.uid || Date.now()}@soundslikenel.com`;
+        const icsContent = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//Sounds Like Nel//Booking//EN",
+          "BEGIN:VEVENT",
+          `UID:${escapeIcsText(uid)}`,
+          `DTSTAMP:${formatUtcCompact(new Date())}`,
+          `DTSTART:${formatUtcCompact(startDt)}`,
+          `DTEND:${formatUtcCompact(endDt)}`,
+          `SUMMARY:${escapeIcsText(booking.title || "Sounds Like Nel Session")}`,
+          "DESCRIPTION:Booked via Sounds Like Nel (London). Check your confirmation email for session details.",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ].join("\r\n");
+
+        const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "sounds-like-nel-session.ics";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function openAddToCalendarModal(booking) {
+        if (!booking || (booking.status || "").toUpperCase() === "CANCELLED") return;
+        const modal = document.getElementById("add-to-calendar-modal");
+        const subtitle = document.getElementById("sln-cal-modal-subtitle");
+        const googleLink = document.getElementById("sln-cal-google-link");
+        const outlookLink = document.getElementById("sln-cal-outlook-link");
+        if (!modal || !googleLink || !outlookLink) return;
+
+        activeCalendarBooking = booking;
+        const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
+        const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+        const endDt = resolveEndTime({ ...booking, startTime: safeStart.toISOString() });
+
+        if (subtitle) {
+          subtitle.textContent = `${booking.title || "Session"} · ${formatSessionDate(safeStart.toISOString())}`;
+        }
+        googleLink.href = buildGoogleCalendarUrl(booking, safeStart, endDt);
+        outlookLink.href = buildOutlookCalendarUrl(booking, safeStart, endDt);
+        modal.hidden = false;
+      }
+
+      function closeAddToCalendarModal() {
+        const modal = document.getElementById("add-to-calendar-modal");
+        if (modal) modal.hidden = true;
+        activeCalendarBooking = null;
+      }
+
+      document.getElementById("sln-cal-modal-close")?.addEventListener("click", closeAddToCalendarModal);
+      document.getElementById("add-to-calendar-modal")?.addEventListener("click", (e) => {
+        if (e.target.id === "add-to-calendar-modal") closeAddToCalendarModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeAddToCalendarModal();
+      });
+      document.getElementById("sln-cal-apple-btn")?.addEventListener("click", () => {
+        if (!activeCalendarBooking) return;
+        const startDt = activeCalendarBooking.startTime ? new Date(activeCalendarBooking.startTime) : new Date();
+        const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+        const endDt = resolveEndTime({ ...activeCalendarBooking, startTime: safeStart.toISOString() });
+        downloadIcsFile(activeCalendarBooking, safeStart, endDt);
+      });
+
+      function syncInstructorPanelVisibility(shouldScroll = false) {
+        const panel = document.getElementById("nelly-instructor-panel");
+        if (!panel) return;
+        const hash = (window.location.hash || "").toLowerCase();
+        const isInstructor = INSTRUCTOR_HASHES.has(hash);
+        panel.hidden = !isInstructor;
+        if (isInstructor) {
+          panel.open = true;
+          if (shouldScroll) {
+            panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }
+
+      window.addEventListener("hashchange", () => syncInstructorPanelVisibility(true));
+      syncInstructorPanelVisibility(false);
+
+      function loadStoredBookings() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveStoredBookings(list) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch {}
+      }
+
+      function formatSessionDate(isoString) {
+        if (!isoString) return "Scheduled session";
+        const dt = new Date(isoString);
+        if (Number.isNaN(dt.getTime())) return isoString;
+        return dt.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZoneName: "short"
+        });
+      }
+
+      function setDiscoveryBannerState({ unlocked, email = "" }) {
+        const banner = document.getElementById("discovery-gate-banner");
+        const calWrapper = document.getElementById("my-cal-inline");
+        if (!banner || !calWrapper) return;
+
+        if (unlocked) {
+          banner.classList.add("discovery-gate-banner--unlocked");
+          banner.innerHTML = `
+            <div>
+              <div class="discovery-gate-status">Discovery Completed</div>
+              <strong>Paid Sessions Unlocked</strong>
+              <p class="slot-meta">
+                Your 15-minute discovery session with Nelly is marked complete${email ? ` for ${email}` : ""}.
+              </p>
+            </div>
+          `;
+          calWrapper.classList.remove("cal-embed-wrapper--locked");
+        } else {
+          banner.classList.remove("discovery-gate-banner--unlocked");
+          banner.innerHTML = `
+            <div>
+              <div class="discovery-gate-status">Step 1 Required</div>
+              <strong>15-Minute Discovery Session Required Before Paid Bookings</strong>
+              <p class="slot-meta">
+                Your first meeting must be a 15-minute discovery session marked complete by Nelly before paid sessions can be reserved.
+              </p>
+            </div>
+          `;
+          calWrapper.classList.toggle("cal-embed-wrapper--locked", Boolean(email));
+        }
+      }
+
+      function renderBookingsList(items, hasLoyaltyBanner = false) {
+        const panel = document.getElementById("my-bookings-panel");
+        const listEl = document.getElementById("my-bookings-list");
+        if (!panel || !listEl) return;
+
+        const bookings = (items || []).filter(
+          (b) => (b.status || "").toUpperCase() !== "CANCELLED"
+        );
+
+        if (bookings.length === 0 && !hasLoyaltyBanner) {
+          panel.hidden = true;
+          listEl.innerHTML = "";
+          return;
         }
 
-        async function hasCompletedDiscovery(email) {
-          const sb = await getSupabase();
-          const cleanEmail = (email || "").toLowerCase().trim();
-          if (!sb || !cleanEmail || !DISCOVERY_EVENT_TYPE_ID) return false;
-
-          const { data, error } = await sb
-            .from("bookings")
-            .select("id, status, discovery_completed_at")
-            .eq("attendee_email", cleanEmail)
-            .eq("event_type_id", DISCOVERY_EVENT_TYPE_ID)
-            .not("discovery_completed_at", "is", null)
-            .limit(1)
-            .maybeSingle();
-
-          if (error) {
-            console.error("Discovery status lookup error:", error);
-            return false;
-          }
-
-          return Boolean(data);
-        }
-
-        async function renderLoyaltyReward(email) {
-          const container = document.getElementById("loyalty-reward-banner");
-          if (!container) return false;
-
-          const cleanEmail = (email || "").toLowerCase().trim();
-          if (!cleanEmail) {
-            container.innerHTML = "";
-            return false;
-          }
-
-          const sb = await getSupabase();
-          if (!sb) return false;
-
-          const nowIso = new Date().toISOString();
-
-          const { data: activeLink, error: linkError } = await sb
-            .from("loyalty_links")
-            .select("booking_url, cycle_number")
-            .eq("attendee_email", cleanEmail)
-            .eq("used", false)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          if (linkError) {
-            console.error("Loyalty link lookup error:", linkError);
-            return false;
-          }
-
-          if (activeLink?.booking_url) {
-            container.innerHTML = `
-              <div class="saved-booking-card" style="margin-bottom: 1rem;">
+        panel.hidden = false;
+        listEl.innerHTML = bookings
+          .map(
+            (b, idx) => `
+              <div class="saved-booking-card">
                 <div>
-                  <strong>Loyalty Reward Unlocked</strong>
-                  <div class="saved-booking-meta">
-                    You've completed 3 full-price sessions. Use your personal one-time link to book your loyalty session:
-                  </div>
+                  <strong>${b.title}</strong>
+                  <div class="saved-booking-meta">${formatSessionDate(b.startTime)}</div>
+                  ${b.attendeeEmail ? `<div class="saved-booking-meta">Booked for: ${b.attendeeEmail}</div>` : ""}
+                  <button
+                    type="button"
+                    class="btn-link"
+                    data-open-cal-idx="${idx}"
+                    style="margin-top: 0.35rem; padding: 0;"
+                  >Add to calendar</button>
                 </div>
-                <a href="${activeLink.booking_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                  Book Your Loyalty Session
-                </a>
+                <span class="booking-badge">${b.status || "Confirmed"}</span>
               </div>
-            `;
-            return true;
-          }
+            `
+          )
+          .join("");
 
-          const { data: lastLoyalty, error: loyaltyError } = await sb
-            .from("bookings")
-            .select("created_at")
-            .eq("attendee_email", cleanEmail)
-            .eq("is_loyalty", true)
-            .neq("status", "CANCELLED")
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
+        listEl.onclick = (e) => {
+          const btn = e.target.closest("[data-open-cal-idx]");
+          if (!btn) return;
+          const idx = Number(btn.getAttribute("data-open-cal-idx"));
+          if (bookings[idx]) openAddToCalendarModal(bookings[idx]);
+        };
+      }
 
-          if (loyaltyError) {
-            console.error("Loyalty history lookup error:", loyaltyError);
-            return false;
-          }
+      async function hasCompletedDiscovery(email) {
+        const cleanEmail = (email || "").toLowerCase().trim();
+        if (!cleanEmail || !DISCOVERY_EVENT_TYPE_ID) return false;
 
-          let countQuery = sb
-            .from("bookings")
-            .select("*", { count: "exact", head: true })
-            .eq("attendee_email", cleanEmail)
-            .eq("is_loyalty", false)
-            .eq("is_paid", true)
-            .eq("status", "ACCEPTED")
-            .eq("no_show", false)
-            .lte("end_time", nowIso);
+        const { data, error } = await supabase
+          .from("bookings")
+          .select("id, status, discovery_completed_at")
+          .eq("attendee_email", cleanEmail)
+          .eq("event_type_id", DISCOVERY_EVENT_TYPE_ID)
+          .not("discovery_completed_at", "is", null)
+          .limit(1)
+          .maybeSingle();
 
-          if (DISCOVERY_EVENT_TYPE_ID > 0) {
-            countQuery = countQuery.or(
-              `event_type_id.is.null,event_type_id.neq.${DISCOVERY_EVENT_TYPE_ID}`
-            );
-          }
+        if (error) {
+          console.error("Discovery status lookup error:", error);
+          return false;
+        }
 
-          if (lastLoyalty?.created_at) {
-            countQuery = countQuery.gt("created_at", lastLoyalty.created_at);
-          }
+        return Boolean(data);
+      }
 
-          const { count, error: countError } = await countQuery;
-          if (countError) {
-            console.error("Punch-card count error:", countError);
-            return false;
-          }
+      async function renderLoyaltyReward(email) {
+        const container = document.getElementById("loyalty-reward-banner");
+        if (!container) return false;
 
-          const completed = Math.min(count ?? 0, 3);
+        const cleanEmail = (email || "").toLowerCase().trim();
+        if (!cleanEmail) {
+          container.innerHTML = "";
+          return false;
+        }
+
+        const nowIso = new Date().toISOString();
+
+        const { data: activeLink, error: linkError } = await supabase
+          .from("loyalty_links")
+          .select("booking_url, cycle_number")
+          .eq("attendee_email", cleanEmail)
+          .eq("used", false)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (linkError) {
+          console.error("Loyalty link lookup error:", linkError);
+          return false;
+        }
+
+        if (activeLink?.booking_url) {
           container.innerHTML = `
             <div class="saved-booking-card" style="margin-bottom: 1rem;">
               <div>
-                <strong>Loyalty Punch Card</strong>
+                <strong>Loyalty Reward Unlocked</strong>
                 <div class="saved-booking-meta">
-                  ${completed} of 3 paid &amp; attended full-price sessions completed toward your next loyalty discount.
+                  You've completed 3 full-price sessions. Use your personal one-time link to book your loyalty session:
                 </div>
               </div>
-              <span class="booking-badge">${completed}/3</span>
+              <a href="${activeLink.booking_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                Book Your Loyalty Session
+              </a>
             </div>
           `;
           return true;
         }
 
-        async function syncFromSupabase() {
-          const cached = loadStoredBookings();
-          if (cached.length > 0) {
-            renderBookingsList(cached, false);
-          }
+        const { data: lastLoyalty, error: loyaltyError } = await supabase
+          .from("bookings")
+          .select("created_at")
+          .eq("attendee_email", cleanEmail)
+          .eq("is_loyalty", true)
+          .neq("status", "CANCELLED")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
-          const email =
-            cached.find((b) => b.attendeeEmail)?.attendeeEmail ||
-            loadLastEmail();
-
-          if (!email) {
-            setDiscoveryBannerState({ unlocked: false, email: "" });
-            const banner = document.getElementById("loyalty-reward-banner");
-            if (banner) banner.innerHTML = "";
-            renderBookingsList(cached, false);
-            return;
-          }
-
-          const cleanEmail = email.toLowerCase().trim();
-          saveLastEmail(cleanEmail);
-
-          let listToRender = cached;
-          try {
-            const sb = await getSupabase();
-            if (sb) {
-              const { data, error } = await sb
-                .from("bookings")
-                .select("cal_uid, title, start_time, end_time, attendee_email, status")
-                .eq("attendee_email", cleanEmail)
-                .neq("status", "CANCELLED")
-                .order("start_time", { ascending: true });
-
-              if (!error && Array.isArray(data)) {
-                const serverList = data.map((row) => ({
-                  uid: row.cal_uid,
-                  title: row.title,
-                  startTime: row.start_time,
-                  endTime: row.end_time || "",
-                  attendeeEmail: row.attendee_email,
-                  status: row.status
-                }));
-
-                const serverUids = new Set(serverList.map((item) => item.uid));
-                const pendingLocal = cached.filter(
-                  (item) =>
-                    item.uid &&
-                    !serverUids.has(item.uid) &&
-                    (item.status || "").toUpperCase() !== "CANCELLED"
-                );
-
-                listToRender = [...serverList, ...pendingLocal].sort(
-                  (a, b) => new Date(a.startTime) - new Date(b.startTime)
-                );
-                saveStoredBookings(listToRender);
-                renderBookingsList(listToRender, false);
-              }
-            }
-          } catch (err) {
-            console.error("Bookings sync error:", err);
-          }
-
-          let discoveryDone = false;
-          try {
-            discoveryDone = await hasCompletedDiscovery(cleanEmail);
-          } catch (err) {
-            console.error("Discovery check error:", err);
-          }
-          setDiscoveryBannerState({ unlocked: discoveryDone, email: cleanEmail });
-
-          let hasBanner = false;
-          try {
-            hasBanner = await renderLoyaltyReward(cleanEmail);
-          } catch (err) {
-            console.error("Loyalty reward render error:", err);
-          }
-          renderBookingsList(listToRender, hasBanner);
+        if (loyaltyError) {
+          console.error("Loyalty history lookup error:", loyaltyError);
+          return false;
         }
 
-        async function callMarkDiscovery(payload, passcode) {
-          const res = await fetch(MARK_DISCOVERY_URL, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_ANON_KEY,
-              "x-admin-passcode": passcode
-            },
-            body: JSON.stringify(payload)
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.error || `Request failed (${res.status})`);
-          }
-          return data;
+        let countQuery = supabase
+          .from("bookings")
+          .select("*", { count: "exact", head: true })
+          .eq("attendee_email", cleanEmail)
+          .eq("is_loyalty", false)
+          .eq("is_paid", true)
+          .eq("status", "ACCEPTED")
+          .eq("no_show", false)
+          .lte("end_time", nowIso);
+
+        if (DISCOVERY_EVENT_TYPE_ID > 0) {
+          countQuery = countQuery.or(
+            `event_type_id.is.null,event_type_id.neq.${DISCOVERY_EVENT_TYPE_ID}`
+          );
         }
 
-        function setNellyStatus(message) {
-          const el = document.getElementById("nelly-admin-status");
-          if (el) el.textContent = message;
+        if (lastLoyalty?.created_at) {
+          countQuery = countQuery.gt("created_at", lastLoyalty.created_at);
         }
 
-        function setNellyUnlockedUI(unlocked) {
-          const emailForm = document.getElementById("nelly-email-complete-form");
-          const lockBtn = document.getElementById("nelly-lock-btn");
-          if (emailForm) {
-            emailForm.hidden = !unlocked;
-            emailForm.style.display = unlocked ? "flex" : "none";
-            emailForm.style.flexWrap = "wrap";
-            emailForm.style.gap = "0.5rem";
-            emailForm.style.alignItems = "center";
-          }
-          if (lockBtn) lockBtn.hidden = !unlocked;
+        const { count, error: countError } = await countQuery;
+        if (countError) {
+          console.error("Punch-card count error:", countError);
+          return false;
         }
 
-        async function refreshPendingDiscoveries(passcode) {
-          const listEl = document.getElementById("nelly-pending-list");
-          if (!listEl) return;
+        const completed = Math.min(count ?? 0, 3);
+        container.innerHTML = `
+          <div class="saved-booking-card" style="margin-bottom: 1rem;">
+            <div>
+              <strong>Loyalty Punch Card</strong>
+              <div class="saved-booking-meta">
+                ${completed} of 3 paid &amp; attended full-price sessions completed toward your next loyalty discount.
+              </div>
+            </div>
+            <span class="booking-badge">${completed}/3</span>
+          </div>
+        `;
+        return true;
+      }
 
-          setNellyStatus("Loading pending discovery sessions...");
-          try {
-            const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
-            sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
-            setNellyUnlockedUI(true);
-
-            if (!bookings || bookings.length === 0) {
-              listEl.innerHTML = "";
-              setNellyStatus("No pending 15-minute discovery sessions.");
-              return;
-            }
-
-            setNellyStatus(`${bookings.length} pending discovery session(s). Click an email to fill the box above.`);
-            listEl.innerHTML = bookings
-              .map(
-                (b) => `
-                  <div class="saved-booking-card">
-                    <div>
-                      <strong>${b.attendee_name || b.attendee_email}</strong>
-                      <div class="saved-booking-meta">
-                        <button
-                          type="button"
-                          class="btn-link"
-                          data-fill-email="${b.attendee_email}"
-                        >${b.attendee_email}</button>
-                      </div>
-                      <div class="saved-booking-meta">${formatSessionDate(b.start_time)}</div>
-                    </div>
-                  </div>
-                `
-              )
-              .join("");
-          } catch (err) {
-            sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
-            setNellyUnlockedUI(false);
-            listEl.innerHTML = "";
-            setNellyStatus(err.message);
-          }
+      async function syncFromSupabase() {
+        const cached = loadStoredBookings();
+        if (cached.length > 0) {
+          renderBookingsList(cached, false);
         }
 
-        document.getElementById("nelly-unlock-form")?.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const passcode = document.getElementById("nelly-passcode-input")?.value?.trim() || "";
-          if (!passcode) return;
-          await refreshPendingDiscoveries(passcode);
-        });
+        const email =
+          cached.find((b) => b.attendeeEmail)?.attendeeEmail ||
+          loadLastEmail();
 
-        document.getElementById("nelly-email-complete-form")?.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const passcode =
-            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
-            document.getElementById("nelly-passcode-input")?.value?.trim() ||
-            "";
-          const emailInput = document.getElementById("nelly-client-email-input");
-          const clientEmail = emailInput?.value?.trim().toLowerCase() || "";
-          if (!passcode || !clientEmail) return;
-
-          setNellyStatus(`Marking discovery complete for ${clientEmail}...`);
-          try {
-            await callMarkDiscovery({ action: "mark_complete", clientEmail }, passcode);
-            if (emailInput) emailInput.value = "";
-            await refreshPendingDiscoveries(passcode);
-            await syncFromSupabase();
-            setNellyStatus(`Marked complete by Nelly for ${clientEmail}.`);
-          } catch (err) {
-            setNellyStatus(err.message);
-          }
-        });
-
-        document.getElementById("nelly-pending-list")?.addEventListener("click", (e) => {
-          const fillBtn = e.target.closest("[data-fill-email]");
-          if (!fillBtn) return;
-          const emailInput = document.getElementById("nelly-client-email-input");
-          if (emailInput) {
-            emailInput.value = fillBtn.getAttribute("data-fill-email") || "";
-            emailInput.focus();
-          }
-        });
-
-        document.getElementById("nelly-lock-btn")?.addEventListener("click", () => {
-          sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
-          const passInput = document.getElementById("nelly-passcode-input");
-          const listEl = document.getElementById("nelly-pending-list");
-          if (passInput) passInput.value = "";
-          if (listEl) listEl.innerHTML = "";
-          setNellyUnlockedUI(false);
-          setNellyStatus("Locked.");
-        });
-
-        window.Cal?.("on", {
-          action: "bookingSuccessfulV2",
-          callback: (e) => {
-            console.debug("Cal bookingSuccessfulV2 detail:", e?.detail);
-            const payload = e?.detail?.data || e?.detail || {};
-            const booking = payload.booking || payload;
-            const eventType = payload.eventType || {};
-            const attendeeEmail =
-              extractAttendeeEmail(payload, booking) || loadLastEmail();
-
-            if (attendeeEmail) {
-              saveLastEmail(attendeeEmail);
-            }
-
-            const entry = {
-              uid: booking.uid || String(Date.now()),
-              title: booking.title || eventType.title || "Yoga & Sound Session",
-              startTime: booking.startTime || booking.start || "",
-              endTime: booking.endTime || booking.end || "",
-              attendeeEmail,
-              status: booking.status || "ACCEPTED"
-            };
-
-            const existing = loadStoredBookings();
-            if (!existing.some((item) => item.uid === entry.uid)) {
-              existing.push(entry);
-              existing.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
-              saveStoredBookings(existing);
-            }
-
-            renderBookingsList(existing);
-            openAddToCalendarModal(entry);
-            setTimeout(syncFromSupabase, 1500);
-          }
-        });
-
-        window.addEventListener("message", (event) => {
-          if (event.origin !== "https://app.cal.com") return;
-          const msg = event.data;
-          if (msg && (msg.type === "bookingSuccessful" || msg.type === "bookingSuccessfulV2")) {
-            const email = loadLastEmail();
-            if (email) {
-              setTimeout(syncFromSupabase, 1500);
-            }
-          }
-        });
-
-        document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible") {
-            syncFromSupabase();
-          }
-        });
-
-        document.getElementById("clear-bookings-btn")?.addEventListener("click", () => {
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(LAST_EMAIL_KEY);
+        if (!email) {
           setDiscoveryBannerState({ unlocked: false, email: "" });
           const banner = document.getElementById("loyalty-reward-banner");
           if (banner) banner.innerHTML = "";
-          renderBookingsList([], false);
-        });
+          renderBookingsList(cached, false);
+          return;
+        }
 
-        syncFromSupabase();
-      })();
+        const cleanEmail = email.toLowerCase().trim();
+        saveLastEmail(cleanEmail);
+
+        let listToRender = cached;
+        try {
+          const { data, error } = await supabase
+            .from("bookings")
+            .select("cal_uid, title, start_time, end_time, attendee_email, status")
+            .eq("attendee_email", cleanEmail)
+            .neq("status", "CANCELLED")
+            .order("start_time", { ascending: true });
+
+          if (!error && Array.isArray(data)) {
+            const serverList = data.map((row) => ({
+              uid: row.cal_uid,
+              title: row.title,
+              startTime: row.start_time,
+              endTime: row.end_time || "",
+              attendeeEmail: row.attendee_email,
+              status: row.status
+            }));
+
+            const serverUids = new Set(serverList.map((item) => item.uid));
+            const pendingLocal = cached.filter(
+              (item) =>
+                item.uid &&
+                !serverUids.has(item.uid) &&
+                (item.status || "").toUpperCase() !== "CANCELLED"
+            );
+
+            listToRender = [...serverList, ...pendingLocal].sort(
+              (a, b) => new Date(a.startTime) - new Date(b.startTime)
+            );
+            saveStoredBookings(listToRender);
+            renderBookingsList(listToRender, false);
+          }
+        } catch (err) {
+          console.error("Bookings sync error:", err);
+        }
+
+        let discoveryDone = false;
+        try {
+          discoveryDone = await hasCompletedDiscovery(cleanEmail);
+        } catch (err) {
+          console.error("Discovery check error:", err);
+        }
+        setDiscoveryBannerState({ unlocked: discoveryDone, email: cleanEmail });
+
+        let hasBanner = false;
+        try {
+          hasBanner = await renderLoyaltyReward(cleanEmail);
+        } catch (err) {
+          console.error("Loyalty reward render error:", err);
+        }
+        renderBookingsList(listToRender, hasBanner);
+      }
+
+      async function callMarkDiscovery(payload, passcode) {
+        const res = await fetch(MARK_DISCOVERY_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_ANON_KEY,
+            "x-admin-passcode": passcode
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Request failed (${res.status})`);
+        }
+        return data;
+      }
+
+      function setNellyStatus(message) {
+        const el = document.getElementById("nelly-admin-status");
+        if (el) el.textContent = message;
+      }
+
+      function setNellyUnlockedUI(unlocked) {
+        const emailForm = document.getElementById("nelly-email-complete-form");
+        const lockBtn = document.getElementById("nelly-lock-btn");
+        if (emailForm) {
+          emailForm.hidden = !unlocked;
+          emailForm.style.display = unlocked ? "flex" : "none";
+          emailForm.style.flexWrap = "wrap";
+          emailForm.style.gap = "0.5rem";
+          emailForm.style.alignItems = "center";
+        }
+        if (lockBtn) lockBtn.hidden = !unlocked;
+      }
+
+      async function refreshPendingDiscoveries(passcode) {
+        const listEl = document.getElementById("nelly-pending-list");
+        if (!listEl) return;
+
+        setNellyStatus("Loading pending discovery sessions...");
+        try {
+          const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
+          sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
+          setNellyUnlockedUI(true);
+
+          if (!bookings || bookings.length === 0) {
+            listEl.innerHTML = "";
+            setNellyStatus("No pending 15-minute discovery sessions.");
+            return;
+          }
+
+          setNellyStatus(`${bookings.length} pending discovery session(s). Click an email to fill the box above.`);
+          listEl.innerHTML = bookings
+            .map(
+              (b) => `
+                <div class="saved-booking-card">
+                  <div>
+                    <strong>${b.attendee_name || b.attendee_email}</strong>
+                    <div class="saved-booking-meta">
+                      <button
+                        type="button"
+                        class="btn-link"
+                        data-fill-email="${b.attendee_email}"
+                      >${b.attendee_email}</button>
+                    </div>
+                    <div class="saved-booking-meta">${formatSessionDate(b.start_time)}</div>
+                  </div>
+                </div>
+              `
+            )
+            .join("");
+        } catch (err) {
+          sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+          setNellyUnlockedUI(false);
+          listEl.innerHTML = "";
+          setNellyStatus(err.message);
+        }
+      }
+
+      document.getElementById("nelly-unlock-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const passcode = document.getElementById("nelly-passcode-input")?.value?.trim() || "";
+        if (!passcode) return;
+        await refreshPendingDiscoveries(passcode);
+      });
+
+      document.getElementById("nelly-email-complete-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const passcode =
+          sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+          document.getElementById("nelly-passcode-input")?.value?.trim() ||
+          "";
+        const emailInput = document.getElementById("nelly-client-email-input");
+        const clientEmail = emailInput?.value?.trim().toLowerCase() || "";
+        if (!passcode || !clientEmail) return;
+
+        setNellyStatus(`Marking discovery complete for ${clientEmail}...`);
+        try {
+          await callMarkDiscovery({ action: "mark_complete", clientEmail }, passcode);
+          if (emailInput) emailInput.value = "";
+          await refreshPendingDiscoveries(passcode);
+          await syncFromSupabase();
+          setNellyStatus(`Marked complete by Nelly for ${clientEmail}.`);
+        } catch (err) {
+          setNellyStatus(err.message);
+        }
+      });
+
+      document.getElementById("nelly-pending-list")?.addEventListener("click", (e) => {
+        const fillBtn = e.target.closest("[data-fill-email]");
+        if (!fillBtn) return;
+        const emailInput = document.getElementById("nelly-client-email-input");
+        if (emailInput) {
+          emailInput.value = fillBtn.getAttribute("data-fill-email") || "";
+          emailInput.focus();
+        }
+      });
+
+      document.getElementById("nelly-lock-btn")?.addEventListener("click", () => {
+        sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+        const passInput = document.getElementById("nelly-passcode-input");
+        const listEl = document.getElementById("nelly-pending-list");
+        if (passInput) passInput.value = "";
+        if (listEl) listEl.innerHTML = "";
+        setNellyUnlockedUI(false);
+        setNellyStatus("Locked.");
+      });
+
+      window.Cal?.("on", {
+        action: "bookingSuccessfulV2",
+        callback: (e) => {
+          console.debug("Cal bookingSuccessfulV2 detail:", e?.detail);
+          const payload = e?.detail?.data || e?.detail || {};
+          const booking = payload.booking || payload;
+          const eventType = payload.eventType || {};
+          const attendeeEmail =
+            extractAttendeeEmail(payload, booking) || loadLastEmail();
+
+          if (attendeeEmail) {
+            saveLastEmail(attendeeEmail);
+          }
+
+          const entry = {
+            uid: booking.uid || String(Date.now()),
+            title: booking.title || eventType.title || "Yoga & Sound Session",
+            startTime: booking.startTime || booking.start || "",
+            endTime: booking.endTime || booking.end || "",
+            attendeeEmail,
+            status: booking.status || "ACCEPTED"
+          };
+
+          const existing = loadStoredBookings();
+          if (!existing.some((item) => item.uid === entry.uid)) {
+            existing.push(entry);
+            existing.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+            saveStoredBookings(existing);
+          }
+
+          renderBookingsList(existing);
+          openAddToCalendarModal(entry);
+          setTimeout(syncFromSupabase, 1500);
+        }
+      });
+
+      window.addEventListener("message", (event) => {
+        if (event.origin !== "https://app.cal.com") return;
+        const msg = event.data;
+        if (msg && (msg.type === "bookingSuccessful" || msg.type === "bookingSuccessfulV2")) {
+          const email = loadLastEmail();
+          if (email) {
+            setTimeout(syncFromSupabase, 1500);
+          }
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          syncFromSupabase();
+        }
+      });
+
+      document.getElementById("clear-bookings-btn")?.addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(LAST_EMAIL_KEY);
+        setDiscoveryBannerState({ unlocked: false, email: "" });
+        const banner = document.getElementById("loyalty-reward-banner");
+        if (banner) banner.innerHTML = "";
+        renderBookingsList([], false);
+      });
+
+      syncFromSupabase();
     </script>
+
+    <!-- Add to Calendar Modal -->
+    <div
+      id="add-to-calendar-modal"
+      class="sln-cal-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sln-cal-modal-title"
+      hidden
+    >
+      <div class="sln-cal-modal-card">
+        <div class="sln-cal-modal-header">
+          <div>
+            <h3 id="sln-cal-modal-title" style="margin: 0;">Add to calendar</h3>
+            <p id="sln-cal-modal-subtitle" class="slot-meta" style="margin: 0.25rem 0 0;"></p>
+          </div>
+          <button
+            type="button"
+            id="sln-cal-modal-close"
+            class="btn-link"
+            aria-label="Close modal"
+            style="font-size: 1.25rem; line-height: 1; text-decoration: none;"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="sln-cal-modal-options">
+          <button type="button" id="sln-cal-apple-btn" class="btn btn-secondary sln-cal-option-btn">
+            Apple Calendar (.ics)
+          </button>
+          <a
+            id="sln-cal-google-link"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary sln-cal-option-btn"
+          >
+            Google Calendar
+          </a>
+          <a
+            id="sln-cal-outlook-link"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary sln-cal-option-btn"
+          >
+            Microsoft Outlook
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      .sln-cal-modal-backdrop[hidden] {
+        display: none;
+      }
+      .sln-cal-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 9999;
+      }
+      .sln-cal-modal-card {
+        background: #fff;
+        color: inherit;
+        border-radius: 12px;
+        width: 100%;
+        max-width: 380px;
+        padding: 1.25rem;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+      }
+      .sln-cal-modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
+      }
+      .sln-cal-modal-options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .sln-cal-option-btn {
+        width: 100%;
+        text-align: center;
+        text-decoration: none;
+        box-sizing: border-box;
+      }
+    </style>
+  </body>
+</html>
