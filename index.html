@@ -294,6 +294,7 @@
       const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
       const DISCOVERY_EVENT_TYPE_ID = 8163653;
       const STORAGE_KEY = "sln_client_bookings_v1";
+      const LAST_EMAIL_KEY = "sln_last_client_email_v1";
       const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
       const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
       const INSTRUCTOR_HASHES = new Set(["#instructor", "#nelly"]);
@@ -301,6 +302,45 @@
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
       let activeCalendarBooking = null;
+
+      function extractAttendeeEmail(payload, booking) {
+        const attendeeObj = Array.isArray(booking?.attendees)
+          ? booking.attendees[0]
+          : booking?.attendee || {};
+
+        const candidates = [
+          attendeeObj?.email,
+          booking?.attendeeEmail,
+          booking?.email,
+          booking?.responses?.email?.value,
+          booking?.responses?.email,
+          payload?.responses?.email?.value,
+          payload?.responses?.email,
+          payload?.attendee?.email
+        ];
+
+        for (const c of candidates) {
+          if (typeof c === "string" && c.trim().includes("@")) {
+            return c.trim().toLowerCase();
+          }
+        }
+        return "";
+      }
+
+      function saveLastEmail(email) {
+        if (!email) return;
+        try {
+          localStorage.setItem(LAST_EMAIL_KEY, email.trim().toLowerCase());
+        } catch {}
+      }
+
+      function loadLastEmail() {
+        try {
+          return (localStorage.getItem(LAST_EMAIL_KEY) || "").trim().toLowerCase();
+        } catch {
+          return "";
+        }
+      }
 
       function resolveEndTime(booking) {
         if (booking.endTime) {
@@ -437,4 +477,62 @@
 
       function loadStoredBookings() {
         try {
-          return JSON.parse(localStorage
+          return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveStoredBookings(list) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      }
+
+      function formatSessionDate(isoString) {
+        if (!isoString) return "Scheduled session";
+        const dt = new Date(isoString);
+        if (Number.isNaN(dt.getTime())) return isoString;
+        return dt.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZoneName: "short"
+        });
+      }
+
+      function setDiscoveryBannerState({ unlocked, email = "" }) {
+        const banner = document.getElementById("discovery-gate-banner");
+        const calWrapper = document.getElementById("my-cal-inline");
+        if (!banner || !calWrapper) return;
+
+        if (unlocked) {
+          banner.classList.add("discovery-gate-banner--unlocked");
+          banner.innerHTML = `
+            <div>
+              <div class="discovery-gate-status">Discovery Completed</div>
+              <strong>Paid Sessions Unlocked</strong>
+              <p class="slot-meta">
+                Your 15-minute discovery session with Nelly is marked complete${email ? ` for ${email}` : ""}.
+              </p>
+            </div>
+          `;
+          calWrapper.classList.remove("cal-embed-wrapper--locked");
+        } else {
+          banner.classList.remove("discovery-gate-banner--unlocked");
+          banner.innerHTML = `
+            <div>
+              <div class="discovery-gate-status">Step 1 Required</div>
+              <strong>15-Minute Discovery Session Required Before Paid Bookings</strong>
+              <p class="slot-meta">
+                Your first meeting must be a 15-minute discovery session marked complete by Nelly before paid sessions can be reserved.
+              </p>
+            </div>
+          `;
+          calWrapper.classList.toggle("cal-embed-wrapper--locked", Boolean(email));
+        }
+      }
+
+      function renderBookingsList(items, hasLoyaltyBanner = false) {
+        const panel = document.get
