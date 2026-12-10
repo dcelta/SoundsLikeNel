@@ -234,6 +234,12 @@
           <h2>Good to Know</h2>
           <div class="grid-2">
             <div class="card">
+              <h3>Before You Arrive</h3>
+              <p>
+                Give yourself a few minutes to settle in without rushing, silence your phone, and avoid heavy meals, excess caffeine, or strong fragrances right before a session. Your first step is a 15-minute discovery call with Nel.
+              </p>
+            </div>
+            <div class="card">
               <h3>Coming Straight from Work?</h3>
               <p>
                 No need for special yoga gear—just wear comfortable layers and bring warm socks. Mats, blankets, and eye masks are provided for studio sessions.
@@ -243,6 +249,12 @@
               <h3>Health &amp; Suitability</h3>
               <p>
                 Suitable for complete beginners. Please let Nel know before booking if you are in your first trimester of pregnancy, have a pacemaker, or experience sound-induced epilepsy.
+              </p>
+            </div>
+            <div class="card">
+              <h3>After Your Session</h3>
+              <p>
+                Take a moment to ground yourself before standing up or heading straight back to screens, drink some water, and leave space to rest. If you need to adjust a booking, use the links in your confirmation email or calendar invite.
               </p>
             </div>
           </div>
@@ -464,10 +476,11 @@
 
         function escapeIcsText(str = "") {
           return String(str)
-            .replace(/\\/g, "\\\\")
-            .replace(/;/g, "\\;")
-            .replace(/,/g, "\\,")
-            .replace(/\r?\n/g, "\\n");
+            .replace(/\/g, "\\")
+            .replace(/;/g, "\;")
+            .replace(/,/g, "\,")
+            .replace(/?
+/g, "\n");
         }
 
         function buildCalendarDescription(booking) {
@@ -494,7 +507,8 @@
             lines.push(`Cancel: ${cancelUrl}`);
           }
 
-          return lines.join("\n");
+          return lines.join("
+");
         }
 
         function buildGoogleCalendarUrl(booking, startDt, endDt) {
@@ -534,7 +548,8 @@
             `DESCRIPTION:${escapeIcsText(buildCalendarDescription(booking))}`,
             "END:VEVENT",
             "END:VCALENDAR"
-          ].join("\r\n");
+          ].join("
+");
 
           const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
           const url = URL.createObjectURL(blob);
