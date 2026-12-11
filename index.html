@@ -254,14 +254,14 @@
             <div class="schedule-list" id="my-bookings-list"></div>
           </div>
 
-          <!-- Instructor-only discovery sign-off (revealed via #instructor or #nelly) -->
+          <!-- Instructor-only discovery sign-off & announcements (revealed via #instructor or #nelly) -->
           <details id="nelly-instructor-panel" class="card instructor-discovery-panel" style="margin-top: 2rem;" hidden>
             <summary style="cursor: pointer; font-weight: 600;">
               Instructor Check-In (Nelly)
             </summary>
             <div style="margin-top: 1rem;">
               <p class="slot-meta" style="margin-bottom: 0.75rem;">
-                Enter your instructor passcode to load pending 15-minute chats or unlock 1-to-1 bookings for a client by email.
+                Enter your instructor passcode to load pending 15-minute chats, unlock 1-to-1 bookings for a client by email, or send event announcements.
               </p>
               <form id="nelly-unlock-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
                 <input
@@ -291,6 +291,93 @@
 
               <p id="nelly-admin-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
               <div id="nelly-pending-list" class="schedule-list" style="margin-top: 0.75rem;"></div>
+
+              <div id="nelly-announcement-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <h4 style="margin: 0;">Send Event Announcement</h4>
+                  <span id="nelly-subscriber-count-badge" class="booking-badge">Active subscribers: &mdash;</span>
+                </div>
+                <p class="slot-meta" style="margin-bottom: 0.85rem;">
+                  Send a test email first, or send to everyone currently subscribed to hear about new dates first.
+                </p>
+
+                <form id="nelly-announcement-form" style="display: grid; gap: 0.75rem;">
+                  <div>
+                    <label for="nelly-announcement-subject" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                      Subject line
+                    </label>
+                    <input
+                      type="text"
+                      id="nelly-announcement-subject"
+                      placeholder="New North London Sound Bath Dates Open"
+                      required
+                      style="width: 100%; box-sizing: border-box;"
+                    />
+                  </div>
+
+                  <div>
+                    <label for="nelly-announcement-message" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                      Message
+                    </label>
+                    <textarea
+                      id="nelly-announcement-message"
+                      rows="5"
+                      placeholder="Hi everyone,&#10;&#10;I've just opened new evening and weekend sound bath dates in North London. Spots are limited—click below to grab yours."
+                      required
+                      style="width: 100%; box-sizing: border-box; font-family: inherit; padding: 0.6rem 0.75rem; border-radius: 6px; border: 1px solid #cbd5d5;"
+                    ></textarea>
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+                    <div>
+                      <label for="nelly-announcement-url" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                        Eventbrite or booking link (optional)
+                      </label>
+                      <input
+                        type="url"
+                        id="nelly-announcement-url"
+                        placeholder="https://www.eventbrite.co.uk/..."
+                        style="width: 100%; box-sizing: border-box;"
+                      />
+                    </div>
+
+                    <div>
+                      <label for="nelly-announcement-cta" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                        Button label (optional)
+                      </label>
+                      <input
+                        type="text"
+                        id="nelly-announcement-cta"
+                        placeholder="See dates & book"
+                        style="width: 100%; box-sizing: border-box;"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="nelly-announcement-test-email" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                      Test recipient email (optional &mdash; sends only to this address when filled)
+                    </label>
+                    <input
+                      type="email"
+                      id="nelly-announcement-test-email"
+                      placeholder="nelly@soundslikenel.com"
+                      style="width: 100%; max-width: 360px; box-sizing: border-box;"
+                    />
+                  </div>
+
+                  <div style="display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.25rem;">
+                    <button type="submit" id="nelly-announcement-submit-btn" class="btn btn-primary">
+                      Send Announcement
+                    </button>
+                    <button type="button" id="nelly-refresh-count-btn" class="btn btn-secondary">
+                      Refresh Subscriber Count
+                    </button>
+                  </div>
+                </form>
+
+                <p id="nelly-announcement-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
+              </div>
             </div>
           </details>
         </div>
@@ -491,6 +578,7 @@
         const LAST_EMAIL_KEY = "sln_last_client_email_v1";
         const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
         const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
+        const SEND_ANNOUNCEMENT_URL = `${SUPABASE_URL}/functions/v1/send-event-announcement`;
         const INSTRUCTOR_HASHES = new Set(["#instructor", "#nelly"]);
 
         let supabase = null;
@@ -1066,14 +1154,57 @@
           return data;
         }
 
+        async function callSendAnnouncement(payload, passcode) {
+          const res = await fetch(SEND_ANNOUNCEMENT_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_ANON_KEY,
+              "x-admin-passcode": passcode
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || `Request failed (${res.status})`);
+          }
+          return data;
+        }
+
         function setNellyStatus(message) {
           const el = document.getElementById("nelly-admin-status");
           if (el) el.textContent = message;
         }
 
+        function setAnnouncementStatus(message) {
+          const el = document.getElementById("nelly-announcement-status");
+          if (el) el.textContent = message;
+        }
+
+        function setSubscriberCountBadge(count) {
+          const badge = document.getElementById("nelly-subscriber-count-badge");
+          if (badge) {
+            badge.textContent =
+              typeof count === "number" ? `Active subscribers: ${count}` : "Active subscribers: \u2014";
+          }
+        }
+
+        async function refreshSubscriberCount(passcode) {
+          if (!passcode) return;
+          try {
+            const data = await callSendAnnouncement({ action: "count_subscribers" }, passcode);
+            if (typeof data.count === "number") {
+              setSubscriberCountBadge(data.count);
+            }
+          } catch (err) {
+            console.warn("Subscriber count lookup failed:", err);
+          }
+        }
+
         function setNellyUnlockedUI(unlocked) {
           const emailForm = document.getElementById("nelly-email-complete-form");
           const lockBtn = document.getElementById("nelly-lock-btn");
+          const annSection = document.getElementById("nelly-announcement-section");
           if (emailForm) {
             emailForm.hidden = !unlocked;
             emailForm.style.display = unlocked ? "flex" : "none";
@@ -1082,6 +1213,11 @@
             emailForm.style.alignItems = "center";
           }
           if (lockBtn) lockBtn.hidden = !unlocked;
+          if (annSection) annSection.hidden = !unlocked;
+          if (!unlocked) {
+            setSubscriberCountBadge(null);
+            setAnnouncementStatus("");
+          }
         }
 
         async function refreshPendingDiscoveries(passcode) {
@@ -1093,6 +1229,7 @@
             const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
             sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
             setNellyUnlockedUI(true);
+            await refreshSubscriberCount(passcode);
 
             if (!bookings || bookings.length === 0) {
               listEl.innerHTML = "";
@@ -1164,6 +1301,110 @@
           if (emailInput) {
             emailInput.value = fillBtn.getAttribute("data-fill-email") || "";
             emailInput.focus();
+          }
+        });
+
+        document.getElementById("nelly-refresh-count-btn")?.addEventListener("click", async () => {
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          if (!passcode) {
+            setAnnouncementStatus("Unlock the instructor panel first to check subscriber count.");
+            return;
+          }
+          setAnnouncementStatus("Checking active subscribers...");
+          try {
+            const data = await callSendAnnouncement({ action: "count_subscribers" }, passcode);
+            if (typeof data.count === "number") {
+              setSubscriberCountBadge(data.count);
+              setAnnouncementStatus(`Active subscribers ready: ${data.count}.`);
+            }
+          } catch (err) {
+            setAnnouncementStatus(err.message);
+          }
+        });
+
+        document.getElementById("nelly-announcement-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          if (!passcode) {
+            setAnnouncementStatus("Please enter your instructor passcode first.");
+            return;
+          }
+
+          const subjectEl = document.getElementById("nelly-announcement-subject");
+          const messageEl = document.getElementById("nelly-announcement-message");
+          const urlEl = document.getElementById("nelly-announcement-url");
+          const ctaEl = document.getElementById("nelly-announcement-cta");
+          const testEmailEl = document.getElementById("nelly-announcement-test-email");
+          const submitBtn = document.getElementById("nelly-announcement-submit-btn");
+
+          const subject = (subjectEl?.value || "").trim();
+          const message = (messageEl?.value || "").trim();
+          const bookingUrl = (urlEl?.value || "").trim();
+          const ctaLabel = (ctaEl?.value || "").trim() || "See dates & book";
+          const testEmail = (testEmailEl?.value || "").trim().toLowerCase();
+
+          if (!subject || !message) {
+            setAnnouncementStatus("Please fill in both a subject line and a message.");
+            return;
+          }
+
+          if (!testEmail) {
+            const confirmed = window.confirm(
+              `Send "${subject}" to ALL active event subscribers now? Leave "Test recipient email" filled if you want a test copy first.`
+            );
+            if (!confirmed) return;
+          }
+
+          if (submitBtn) submitBtn.disabled = true;
+          setAnnouncementStatus(
+            testEmail ? `Sending test announcement to ${testEmail}...` : "Sending announcement to active subscribers..."
+          );
+
+          try {
+            const result = await callSendAnnouncement(
+              {
+                action: "send",
+                subject,
+                message,
+                bookingUrl,
+                ctaLabel,
+                testEmail
+              },
+              passcode
+            );
+
+            const sent = result.sent ?? 0;
+            const total = result.total ?? 0;
+            const failed = Array.isArray(result.failures) ? result.failures.length : 0;
+
+            if (result.testMode) {
+              setAnnouncementStatus(
+                failed > 0
+                  ? `Test send to ${testEmail} had an issue: ${result.failures[0].error}`
+                  : `Test announcement sent to ${testEmail}.`
+              );
+            } else {
+              setAnnouncementStatus(
+                failed > 0
+                  ? `Sent ${sent} of ${total} emails (${failed} failed).`
+                  : `Announcement sent to ${sent} of ${total} active subscriber(s).`
+              );
+              if (subjectEl) subjectEl.value = "";
+              if (messageEl) messageEl.value = "";
+              if (urlEl) urlEl.value = "";
+              if (ctaEl) ctaEl.value = "";
+              await refreshSubscriberCount(passcode);
+            }
+          } catch (err) {
+            setAnnouncementStatus(err.message);
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
           }
         });
 
