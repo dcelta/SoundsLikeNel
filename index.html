@@ -1547,33 +1547,39 @@
       })();
     </script>
 
-    <!-- Top-banner category drawer -->
-    <div id="category-drawer-backdrop" class="sln-drawer-backdrop" hidden></div>
-    <aside
-      id="category-drawer"
-      class="sln-drawer"
+
+
+        <!-- Full-height / full-screen category modal with collapsible accordions -->
+    <div id="category-modal-backdrop" class="sln-modal-backdrop" hidden></div>
+    <section
+      id="category-full-modal"
+      class="sln-full-modal"
       role="dialog"
       aria-modal="true"
       aria-hidden="true"
-      aria-labelledby="sln-drawer-title"
+      aria-labelledby="sln-full-modal-title"
       hidden
     >
-      <div class="sln-drawer-header">
+      <header class="sln-full-modal-header">
         <div>
-          <p id="sln-drawer-kicker" class="sln-drawer-kicker">Sounds Like Nel</p>
-          <h2 id="sln-drawer-title" class="sln-drawer-title">Category</h2>
+          <p id="sln-full-modal-kicker" class="sln-full-modal-kicker">Sounds Like Nel</p>
+          <h2 id="sln-full-modal-title" class="sln-full-modal-title">Category</h2>
         </div>
-        <button
-          type="button"
-          id="sln-drawer-close"
-          class="sln-drawer-close"
-          aria-label="Close drawer"
-        >
-          &times;
-        </button>
+        <div class="sln-full-modal-actions">
+          <button
+            type="button"
+            id="sln-full-modal-close"
+            class="sln-modal-close"
+            aria-label="Close modal"
+          >
+            &times;
+          </button>
+        </div>
+      </header>
+      <div id="sln-full-modal-body" class="sln-full-modal-body">
+        <div id="sln-modal-content-shell" class="sln-modal-content-shell"></div>
       </div>
-      <div id="sln-drawer-body" class="sln-drawer-body"></div>
-    </aside>
+    </section>
 
     <!-- Add to Calendar Modal -->
     <div
@@ -1694,28 +1700,165 @@
         box-sizing: border-box;
       }
     </style>
-  <script>
+    <script>
       (() => {
-        const backdrop = document.getElementById("category-drawer-backdrop");
-        const drawer = document.getElementById("category-drawer");
-        const drawerTitle = document.getElementById("sln-drawer-title");
-        const drawerKicker = document.getElementById("sln-drawer-kicker");
-        const drawerBody = document.getElementById("sln-drawer-body");
-        const closeBtn = document.getElementById("sln-drawer-close");
+        const backdrop = document.getElementById("category-modal-backdrop");
+        const modal = document.getElementById("category-full-modal");
+        const modalTitle = document.getElementById("sln-full-modal-title");
+        const modalKicker = document.getElementById("sln-full-modal-kicker");
+        const modalShell = document.getElementById("sln-modal-content-shell");
+        const closeBtn = document.getElementById("sln-full-modal-close");
 
-        if (!backdrop || !drawer || !drawerTitle || !drawerBody || !closeBtn) return;
+        if (!backdrop || !modal || !modalTitle || !modalKicker || !modalShell || !closeBtn) return;
 
         let lastFocusedEl = null;
-        let parkedNodes = null;
-        let parkedHome = null;
+        let parkedPlacements = [];
 
-        function returnParkedNodes() {
-          if (parkedNodes && parkedHome && parkedHome.parentNode) {
-            parkedNodes.forEach((node) => parkedHome.parentNode.insertBefore(node, parkedHome));
-            parkedHome.remove();
+        function restoreParkedNodes() {
+          for (let i = parkedPlacements.length - 1; i >= 0; i--) {
+            const { node, marker } = parkedPlacements[i];
+            if (marker && marker.parentNode) {
+              marker.parentNode.insertBefore(node, marker);
+              marker.remove();
+            }
           }
-          parkedNodes = null;
-          parkedHome = null;
+          parkedPlacements = [];
+        }
+
+        function parkNode(node, label) {
+          const marker = document.createComment(`modal-home:${label}`);
+          node.parentNode?.insertBefore(marker, node.nextSibling);
+          parkedPlacements.push({ node, marker });
+          return node;
+        }
+
+        function createAccordionItem(titleText, contentNode, index, totalCount) {
+          const item = document.createElement("div");
+          item.className = "sln-accordion-item";
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sln-accordion-trigger";
+          const isOpenByDefault = index === 0 || totalCount === 1;
+          btn.setAttribute("aria-expanded", String(isOpenByDefault));
+
+          const panelId = `sln-acc-panel-${index}-${Math.random().toString(36).slice(2, 7)}`;
+          btn.setAttribute("aria-controls", panelId);
+
+          const labelSpan = document.createElement("span");
+          labelSpan.textContent = titleText;
+
+          const iconSpan = document.createElement("span");
+          iconSpan.className = "sln-accordion-icon";
+          iconSpan.setAttribute("aria-hidden", "true");
+          iconSpan.textContent = "+";
+
+          btn.appendChild(labelSpan);
+          btn.appendChild(iconSpan);
+
+          const panel = document.createElement("div");
+          panel.id = panelId;
+          panel.className = "sln-accordion-panel";
+          panel.hidden = !isOpenByDefault;
+          panel.appendChild(contentNode);
+
+          btn.addEventListener("click", () => {
+            const expanded = btn.getAttribute("aria-expanded") === "true";
+            btn.setAttribute("aria-expanded", String(!expanded));
+            panel.hidden = expanded;
+          });
+
+          item.appendChild(btn);
+          item.appendChild(panel);
+          return item;
+        }
+
+        function buildAccordionFromSection(sectionEl, slug) {
+          const group = document.createElement("div");
+          group.className = "sln-accordion-group";
+
+          if (slug === "offerings") {
+            const intro = sectionEl.querySelector(".section-intro");
+            if (intro) {
+              group.appendChild(
+                createAccordionItem("Overview & Introductory Pricing", parkNode(intro, "offerings-intro"), 0, 5)
+              );
+            }
+            const cards = Array.from(sectionEl.querySelectorAll("#offerings-grid > article.card"));
+            cards.forEach((card, idx) => {
+              const heading = card.querySelector("h3")?.textContent?.trim() || `Session ${idx + 1}`;
+              group.appendChild(createAccordionItem(heading, parkNode(card, `offering-${idx}`), idx + 1, cards.length + 1));
+            });
+            return group;
+          }
+
+          if (slug === "approach") {
+            const gridCols = Array.from(sectionEl.querySelectorAll(".container.grid-2 > div"));
+            gridCols.forEach((col, idx) => {
+              const title = idx === 0 ? "What Happens in a 1-to-1 Session & Instruments" : "Live Acoustic Immersion";
+              group.appendChild(createAccordionItem(title, parkNode(col, `approach-${idx}`), idx, gridCols.length));
+            });
+            return group;
+          }
+
+          if (slug === "about") {
+            const gridCols = Array.from(sectionEl.querySelectorAll(".container.grid-2 > div"));
+            gridCols.forEach((col, idx) => {
+              const title = idx === 0 ? "Nel's Story & Qualifications" : "Portrait & Practice Bio";
+              group.appendChild(createAccordionItem(title, parkNode(col, `about-${idx}`), idx, gridCols.length));
+            });
+            return group;
+          }
+
+          if (slug === "faq") {
+            const items = Array.from(sectionEl.querySelectorAll(".good-to-know-list > li"));
+            items.forEach((li, idx) => {
+              const strongText = li.querySelector("strong")?.textContent?.replace(/:$/, "").trim() || `Question ${idx + 1}`;
+              const wrapper = document.createElement("div");
+              wrapper.appendChild(parkNode(li, `faq-${idx}`));
+              group.appendChild(createAccordionItem(strongText, wrapper, idx, items.length));
+            });
+            return group;
+          }
+
+          if (slug === "schedule") {
+            const gateBanner = sectionEl.querySelector("#discovery-gate-banner");
+            const confirmBanner = sectionEl.querySelector("#booking-confirmation-banner");
+            const calInline = sectionEl.querySelector("#my-cal-inline");
+            const calActions = sectionEl.querySelector(".cal-actions");
+            const bookingsPanel = sectionEl.querySelector("#my-bookings-panel");
+            const instructorPanel = sectionEl.querySelector("#nelly-instructor-panel");
+
+            const bookingBox = document.createElement("div");
+            [gateBanner, confirmBanner, calInline, calActions, bookingsPanel].forEach((el, idx) => {
+              if (el) bookingBox.appendChild(parkNode(el, `sched-${idx}`));
+            });
+            group.appendChild(createAccordionItem("Session Calendar & Bookings", bookingBox, 0, 2));
+
+            if (instructorPanel) {
+              instructorPanel.hidden = false;
+              instructorPanel.open = true;
+              group.appendChild(
+                createAccordionItem("Instructor Check-In & Announcements (Nelly)", parkNode(instructorPanel, "sched-instructor"), 1, 2)
+              );
+            }
+            return group;
+          }
+
+          const container = sectionEl.querySelector(".container") || sectionEl;
+          const children = Array.from(container.children).filter((el) => el.tagName !== "H2");
+          if (children.length === 0) {
+            const fallbackBox = document.createElement("div");
+            fallbackBox.appendChild(parkNode(container, `${slug}-all`));
+            group.appendChild(createAccordionItem(sectionEl.querySelector("h2")?.textContent?.trim() || slug, fallbackBox, 0, 1));
+            return group;
+          }
+
+          children.forEach((child, idx) => {
+            const heading = child.querySelector("h2, h3, h4")?.textContent?.trim() || `Section ${idx + 1}`;
+            group.appendChild(createAccordionItem(heading, parkNode(child, `${slug}-${idx}`), idx, children.length));
+          });
+          return group;
         }
 
         function setExpandedState(activeSlug = "") {
@@ -1725,7 +1868,7 @@
           });
         }
 
-        function openDrawer(slug, labelText, triggerEl) {
+        function openCategoryModal(slug, labelText, triggerEl) {
           const cleanSlug = (slug || "").replace(/^#/, "").trim().toLowerCase();
           if (!cleanSlug) return;
 
@@ -1733,50 +1876,47 @@
           if (!targetSection) return;
 
           lastFocusedEl = triggerEl || document.activeElement;
-          returnParkedNodes();
-          drawerBody.innerHTML = "";
+          restoreParkedNodes();
+          modalShell.innerHTML = "";
 
           const heading = targetSection.querySelector("h1, h2, h3");
-          drawerTitle.textContent = labelText || heading?.textContent?.trim() || cleanSlug;
-          drawerKicker.textContent = "Sounds Like Nel";
+          modalTitle.textContent = labelText || heading?.textContent?.trim() || cleanSlug;
+          modalKicker.textContent = "Sounds Like Nel";
 
-          const marker = document.createComment(`drawer-home:${cleanSlug}`);
-          targetSection.parentNode?.insertBefore(marker, targetSection.nextSibling);
-          parkedHome = marker;
-          parkedNodes = Array.from(targetSection.childNodes);
-          parkedNodes.forEach((node) => drawerBody.appendChild(node));
+          const accordionTree = buildAccordionFromSection(targetSection, cleanSlug);
+          modalShell.appendChild(accordionTree);
 
           if (cleanSlug === "schedule" && typeof window.mountCalInline === "function") {
             window.mountCalInline();
           }
 
           backdrop.hidden = false;
-          drawer.hidden = false;
-          drawer.setAttribute("aria-hidden", "false");
+          modal.hidden = false;
+          modal.setAttribute("aria-hidden", "false");
           document.body.style.overflow = "hidden";
 
           requestAnimationFrame(() => {
             backdrop.classList.add("is-open");
-            drawer.classList.add("is-open");
+            modal.classList.add("is-open");
           });
 
           setExpandedState(cleanSlug);
           closeBtn.focus();
         }
 
-        function closeDrawer() {
-          if (drawer.hidden) return;
-          drawer.classList.remove("is-open");
+        function closeCategoryModal() {
+          if (modal.hidden) return;
+          modal.classList.remove("is-open");
           backdrop.classList.remove("is-open");
-          drawer.setAttribute("aria-hidden", "true");
+          modal.setAttribute("aria-hidden", "true");
           document.body.style.overflow = "";
           setExpandedState("");
 
           setTimeout(() => {
-            drawer.hidden = true;
+            modal.hidden = true;
             backdrop.hidden = true;
-            returnParkedNodes();
-            drawerBody.innerHTML = "";
+            restoreParkedNodes();
+            modalShell.innerHTML = "";
             if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
               lastFocusedEl.focus();
             }
@@ -1798,20 +1938,22 @@
 
           event.preventDefault();
           const label = navLink.textContent?.trim() || "";
-          openDrawer(cleanSlug, label, navLink);
+          openCategoryModal(cleanSlug, label, navLink);
         });
 
-        closeBtn.addEventListener("click", closeDrawer);
-        backdrop.addEventListener("click", closeDrawer);
+        closeBtn.addEventListener("click", closeCategoryModal);
+        backdrop.addEventListener("click", closeCategoryModal);
 
         document.addEventListener("keydown", (event) => {
-          if (event.key === "Escape" && !drawer.hidden) {
-            closeDrawer();
+          if (event.key === "Escape" && !modal.hidden) {
+            closeCategoryModal();
           }
         });
 
-        window.openCategoryDrawer = openDrawer;
-        window.closeCategoryDrawer = closeDrawer;
+        window.openCategoryModal = openCategoryModal;
+        window.closeCategoryModal = closeCategoryModal;
+        window.openCategoryDrawer = openCategoryModal;
+        window.closeCategoryDrawer = closeCategoryModal;
       })();
     </script>
   </body>
