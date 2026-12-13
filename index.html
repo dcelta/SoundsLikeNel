@@ -1836,11 +1836,14 @@
             group.appendChild(createAccordionItem("Session Calendar & Bookings", bookingBox, 0, 2));
 
             if (instructorPanel) {
-              instructorPanel.hidden = false;
-              instructorPanel.open = true;
-              group.appendChild(
-                createAccordionItem("Instructor Check-In & Announcements (Nelly)", parkNode(instructorPanel, "sched-instructor"), 1, 2)
-              );
+              const isInstructorHash = ["#instructor", "#nelly"].includes((window.location.hash || "").toLowerCase());
+              instructorPanel.hidden = !isInstructorHash;
+              instructorPanel.open = isInstructorHash;
+              if (isInstructorHash) {
+                group.appendChild(
+                  createAccordionItem("Instructor Check-In & Announcements (Nelly)", parkNode(instructorPanel, "sched-instructor"), 1, 2)
+                );
+              }
             }
             return group;
           }
