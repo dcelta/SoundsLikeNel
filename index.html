@@ -1547,6 +1547,34 @@
       })();
     </script>
 
+    <!-- Top-banner category drawer -->
+    <div id="category-drawer-backdrop" class="sln-drawer-backdrop" hidden></div>
+    <aside
+      id="category-drawer"
+      class="sln-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-hidden="true"
+      aria-labelledby="sln-drawer-title"
+      hidden
+    >
+      <div class="sln-drawer-header">
+        <div>
+          <p id="sln-drawer-kicker" class="sln-drawer-kicker">Sounds Like Nel</p>
+          <h2 id="sln-drawer-title" class="sln-drawer-title">Category</h2>
+        </div>
+        <button
+          type="button"
+          id="sln-drawer-close"
+          class="sln-drawer-close"
+          aria-label="Close drawer"
+        >
+          &times;
+        </button>
+      </div>
+      <div id="sln-drawer-body" class="sln-drawer-body"></div>
+    </aside>
+
     <!-- Add to Calendar Modal -->
     <div
       id="add-to-calendar-modal"
@@ -1666,5 +1694,125 @@
         box-sizing: border-box;
       }
     </style>
+  <script>
+      (() => {
+        const backdrop = document.getElementById("category-drawer-backdrop");
+        const drawer = document.getElementById("category-drawer");
+        const drawerTitle = document.getElementById("sln-drawer-title");
+        const drawerKicker = document.getElementById("sln-drawer-kicker");
+        const drawerBody = document.getElementById("sln-drawer-body");
+        const closeBtn = document.getElementById("sln-drawer-close");
+
+        if (!backdrop || !drawer || !drawerTitle || !drawerBody || !closeBtn) return;
+
+        let lastFocusedEl = null;
+        let parkedNodes = null;
+        let parkedHome = null;
+
+        function returnParkedNodes() {
+          if (parkedNodes && parkedHome && parkedHome.parentNode) {
+            parkedNodes.forEach((node) => parkedHome.parentNode.insertBefore(node, parkedHome));
+            parkedHome.remove();
+          }
+          parkedNodes = null;
+          parkedHome = null;
+        }
+
+        function setExpandedState(activeSlug = "") {
+          document.querySelectorAll(".nav-links a[href^='#']").forEach((link) => {
+            const slug = (link.getAttribute("href") || "").replace(/^#/, "").toLowerCase();
+            link.setAttribute("aria-expanded", String(Boolean(activeSlug) && slug === activeSlug));
+          });
+        }
+
+        function openDrawer(slug, labelText, triggerEl) {
+          const cleanSlug = (slug || "").replace(/^#/, "").trim().toLowerCase();
+          if (!cleanSlug) return;
+
+          const targetSection = document.getElementById(cleanSlug);
+          if (!targetSection) return;
+
+          lastFocusedEl = triggerEl || document.activeElement;
+          returnParkedNodes();
+          drawerBody.innerHTML = "";
+
+          const heading = targetSection.querySelector("h1, h2, h3");
+          drawerTitle.textContent = labelText || heading?.textContent?.trim() || cleanSlug;
+          drawerKicker.textContent = "Sounds Like Nel";
+
+          const marker = document.createComment(`drawer-home:${cleanSlug}`);
+          targetSection.parentNode?.insertBefore(marker, targetSection.nextSibling);
+          parkedHome = marker;
+          parkedNodes = Array.from(targetSection.childNodes);
+          parkedNodes.forEach((node) => drawerBody.appendChild(node));
+
+          if (cleanSlug === "schedule" && typeof window.mountCalInline === "function") {
+            window.mountCalInline();
+          }
+
+          backdrop.hidden = false;
+          drawer.hidden = false;
+          drawer.setAttribute("aria-hidden", "false");
+          document.body.style.overflow = "hidden";
+
+          requestAnimationFrame(() => {
+            backdrop.classList.add("is-open");
+            drawer.classList.add("is-open");
+          });
+
+          setExpandedState(cleanSlug);
+          closeBtn.focus();
+        }
+
+        function closeDrawer() {
+          if (drawer.hidden) return;
+          drawer.classList.remove("is-open");
+          backdrop.classList.remove("is-open");
+          drawer.setAttribute("aria-hidden", "true");
+          document.body.style.overflow = "";
+          setExpandedState("");
+
+          setTimeout(() => {
+            drawer.hidden = true;
+            backdrop.hidden = true;
+            returnParkedNodes();
+            drawerBody.innerHTML = "";
+            if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
+              lastFocusedEl.focus();
+            }
+            lastFocusedEl = null;
+          }, 240);
+        }
+
+        document.querySelectorAll(".nav-links a[href^='#']").forEach((link) => {
+          link.setAttribute("aria-expanded", "false");
+        });
+
+        document.addEventListener("click", (event) => {
+          const navLink = event.target.closest(".nav-links a[href^='#']");
+          if (!navLink) return;
+
+          const href = navLink.getAttribute("href") || "";
+          const cleanSlug = href.replace(/^#/, "").trim().toLowerCase();
+          if (!cleanSlug || !document.getElementById(cleanSlug)) return;
+
+          event.preventDefault();
+          const label = navLink.textContent?.trim() || "";
+          openDrawer(cleanSlug, label, navLink);
+        });
+
+        closeBtn.addEventListener("click", closeDrawer);
+        backdrop.addEventListener("click", closeDrawer);
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && !drawer.hidden) {
+            closeDrawer();
+          }
+        });
+
+        window.openCategoryDrawer = openDrawer;
+        window.closeCategoryDrawer = closeDrawer;
+      })();
+    </script>
   </body>
 </html>
