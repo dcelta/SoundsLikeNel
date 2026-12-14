@@ -1723,8 +1723,18 @@
       .sln-gated-sections[hidden] {
         display: none !important;
       }
+      .site-header .nav-container {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      .site-header .auth-controls:empty {
+        display: none;
+      }
       .sln-top-menu-wrap {
         position: relative;
+        margin-left: auto;
       }
       .sln-menu-toggle-btn {
         display: inline-flex;
