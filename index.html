@@ -10,7 +10,6 @@
     <link rel="icon" href="assets/images/SLN_Icon_Aqua_RGB.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="assets/images/SLN_Icon_Aqua_RGB.png" />
   </head>
-  
   <body>
     <header class="site-header">
       <div class="container nav-container">
@@ -1660,6 +1659,25 @@
     </div>
 
     <style>
+      .site-header {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 10050 !important;
+      }
+      .sln-modal-backdrop {
+        z-index: 10020 !important;
+      }
+      .sln-full-modal {
+        z-index: 10030 !important;
+        top: var(--sln-header-h, 72px) !important;
+        height: calc(100dvh - var(--sln-header-h, 72px)) !important;
+        max-height: calc(100vh - var(--sln-header-h, 72px)) !important;
+      }
+      .nav-links a[aria-expanded="true"] {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        font-weight: 600;
+      }
       .opening-offer-banner {
         margin-top: 1.25rem;
         padding: 0.65rem 1rem;
@@ -1890,7 +1908,20 @@
           return group;
         }
 
+        let activeModalSlug = "";
+        let closeTimer = null;
+
+        function syncHeaderOffset() {
+          const siteHeader = document.querySelector(".site-header");
+          const h = siteHeader ? Math.ceil(siteHeader.getBoundingClientRect().height) : 72;
+          document.documentElement.style.setProperty("--sln-header-h", `${h}px`);
+        }
+
+        syncHeaderOffset();
+        window.addEventListener("resize", syncHeaderOffset);
+
         function setExpandedState(activeSlug = "") {
+          activeModalSlug = activeSlug;
           document.querySelectorAll(".nav-links a[href^='#']").forEach((link) => {
             const slug = (link.getAttribute("href") || "").replace(/^#/, "").toLowerCase();
             link.setAttribute("aria-expanded", String(Boolean(activeSlug) && slug === activeSlug));
@@ -1904,9 +1935,22 @@
           const targetSection = document.getElementById(cleanSlug);
           if (!targetSection) return;
 
-          lastFocusedEl = triggerEl || document.activeElement;
+          if (closeTimer) {
+            clearTimeout(closeTimer);
+            closeTimer = null;
+          }
+
+          const wasAlreadyOpen = !modal.hidden && modal.classList.contains("is-open");
+          if (!wasAlreadyOpen) {
+            lastFocusedEl = triggerEl || document.activeElement;
+          }
+
+          syncHeaderOffset();
           restoreParkedNodes();
           modalShell.innerHTML = "";
+
+          const modalBody = document.getElementById("sln-full-modal-body");
+          if (modalBody) modalBody.scrollTop = 0;
 
           const heading = targetSection.querySelector("h1, h2, h3");
           modalTitle.textContent = labelText || heading?.textContent?.trim() || cleanSlug;
@@ -1930,7 +1974,9 @@
           });
 
           setExpandedState(cleanSlug);
-          closeBtn.focus();
+          if (!wasAlreadyOpen) {
+            closeBtn.focus();
+          }
         }
 
         function closeCategoryModal() {
@@ -1941,7 +1987,7 @@
           document.body.style.overflow = "";
           setExpandedState("");
 
-          setTimeout(() => {
+          closeTimer = setTimeout(() => {
             modal.hidden = true;
             backdrop.hidden = true;
             restoreParkedNodes();
@@ -1950,6 +1996,7 @@
               lastFocusedEl.focus();
             }
             lastFocusedEl = null;
+            closeTimer = null;
           }, 240);
         }
 
@@ -1958,6 +2005,14 @@
         });
 
         document.addEventListener("click", (event) => {
+          const logoLink = event.target.closest(".site-header .logo");
+          if (logoLink && !modal.hidden) {
+            event.preventDefault();
+            closeCategoryModal();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+
           const navLink = event.target.closest(".nav-links a[href^='#']");
           if (!navLink) return;
 
@@ -1966,6 +2021,10 @@
           if (!cleanSlug || !document.getElementById(cleanSlug)) return;
 
           event.preventDefault();
+          if (!modal.hidden && activeModalSlug === cleanSlug) {
+            closeCategoryModal();
+            return;
+          }
           const label = navLink.textContent?.trim() || "";
           openCategoryModal(cleanSlug, label, navLink);
         });
