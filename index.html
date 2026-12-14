@@ -59,9 +59,26 @@
           <p class="subtitle">
             Hi, I&rsquo;m Nel. I host sound baths and 1-to-1 sound therapy in London: an hour to put the busy week down, rest deeply, and make space for whatever you&rsquo;re carrying.
           </p>
-          <div class="opening-offer-banner" role="status">
+          <div id="opening-offer-banner" class="opening-offer-banner" role="status">
             Now open: introductory prices on all sessions until 31 January 2027.
           </div>
+          <script>
+            (() => {
+              const banner = document.getElementById("opening-offer-banner");
+              if (!banner) return;
+              // Hide starting February 1, 2027 (Europe/London local time)
+              const nowUkParts = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Europe/London",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+              }).format(new Date());
+              if (nowUkParts >= "2027-02-01") {
+                banner.hidden = true;
+                banner.style.display = "none";
+              }
+            })();
+          </script>
           <div class="hero-cta-wrap">
             <a href="#schedule" class="btn btn-primary">See schedule &amp; book</a>
           </div>
