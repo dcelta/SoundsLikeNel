@@ -23,13 +23,25 @@
           <span class="brand-logo-fallback" style="display:none;">Sounds Like Nel</span>
         </a>
 
-        <nav class="nav-links">
-          <a href="#about">About &amp; Qualifications</a>
-          <a href="#approach">What To Expect</a>
-          <a href="#offerings">Sessions</a>
-          <a href="#schedule">Schedule &amp; Booking</a>
-          <a href="#faq">Good to Know</a>
-        </nav>
+        <div class="sln-top-menu-wrap" id="sln-top-menu-wrap">
+          <button
+            type="button"
+            id="sln-menu-toggle-btn"
+            class="sln-menu-toggle-btn"
+            aria-expanded="false"
+            aria-controls="sln-pulldown-nav"
+          >
+            <span>Explore Sessions &amp; Info</span>
+            <span class="sln-menu-caret" aria-hidden="true">&#9662;</span>
+          </button>
+          <nav class="nav-links sln-pulldown-nav" id="sln-pulldown-nav" aria-label="Section navigation" hidden>
+            <a href="#about">About &amp; Qualifications</a>
+            <a href="#approach">What To Expect</a>
+            <a href="#offerings">Sessions</a>
+            <a href="#schedule">Schedule &amp; Booking</a>
+            <a href="#faq">Good to Know</a>
+          </nav>
+        </div>
 
         <div class="auth-controls" id="auth-controls"></div>
       </div>
@@ -53,6 +65,8 @@
         </div>
       </section>
 
+      <!-- Gated sections: accessible via the top pull-down banner/menu or #schedule links -->
+      <div id="sln-gated-sections" class="sln-gated-sections" hidden>
       <!-- 2. About & Qualifications -->
       <section id="about" class="section">
         <div class="container grid-2">
@@ -451,6 +465,8 @@
           </ul>
         </div>
       </section>
+
+      </div><!-- /#sln-gated-sections -->
 
       <!-- 8. Testimonials (placeholder ready for Nelly's client quotes) -->
       <section id="testimonials" class="section section-alt">
@@ -1601,17 +1617,24 @@
       aria-labelledby="sln-full-modal-title"
       hidden
     >
-      <header class="sln-full-modal-header sln-full-modal-header--minimal">
-        <div class="sln-sr-only">
+      <header class="sln-full-modal-header sln-section-banner">
+        <div class="sln-section-banner-title-group">
           <p id="sln-full-modal-kicker" class="sln-full-modal-kicker">Sounds Like Nel</p>
           <h2 id="sln-full-modal-title" class="sln-full-modal-title">Category</h2>
         </div>
         <div class="sln-full-modal-actions">
           <button
             type="button"
+            id="sln-back-to-main-btn"
+            class="btn btn-secondary sln-back-main-btn"
+          >
+            &larr; Main Page
+          </button>
+          <button
+            type="button"
             id="sln-full-modal-close"
             class="sln-modal-close"
-            aria-label="Close section"
+            aria-label="Close section and return to main page"
           >
             &times;
           </button>
@@ -1694,37 +1717,97 @@
         text-underline-offset: 4px;
         font-weight: 600;
       }
-      .sln-sr-only {
-        position: absolute !important;
-        width: 1px !important;
-        height: 1px !important;
-        padding: 0 !important;
-        margin: -1px !important;
-        overflow: hidden !important;
-        clip: rect(0, 0, 0, 0) !important;
-        white-space: nowrap !important;
-        border: 0 !important;
+      .sln-gated-sections[hidden] {
+        display: none !important;
       }
-      .sln-full-modal-header--minimal {
+      .sln-top-menu-wrap {
+        position: relative;
+      }
+      .sln-menu-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.5rem 0.9rem;
+        border-radius: 8px;
+        border: 1px solid rgba(100, 137, 137, 0.4);
+        background: #ffffff;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.92rem;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+      .sln-menu-toggle-btn:hover,
+      .sln-menu-toggle-btn[aria-expanded="true"] {
+        background: rgba(100, 137, 137, 0.12);
+        border-color: #648989;
+      }
+      .sln-menu-toggle-btn[aria-expanded="true"] .sln-menu-caret {
+        transform: rotate(180deg);
+      }
+      .sln-menu-caret {
+        display: inline-block;
+        transition: transform 0.2s ease;
+        font-size: 0.85rem;
+      }
+      .sln-pulldown-nav[hidden] {
+        display: none !important;
+      }
+      .sln-pulldown-nav {
+        position: absolute;
+        top: calc(100% + 0.5rem);
+        right: 0;
+        min-width: 240px;
+        background: #ffffff;
+        border: 1px solid rgba(100, 137, 137, 0.28);
+        border-radius: 10px;
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.14);
+        padding: 0.4rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        z-index: 10060;
+      }
+      .sln-pulldown-nav a {
+        display: block;
+        padding: 0.6rem 0.85rem;
+        border-radius: 7px;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .sln-pulldown-nav a:hover,
+      .sln-pulldown-nav a[aria-expanded="true"] {
+        background: rgba(100, 137, 137, 0.14);
+        font-weight: 600;
+      }
+      .sln-section-banner {
         position: sticky !important;
         top: 0 !important;
         z-index: 5 !important;
         display: flex !important;
-        justify-content: flex-end !important;
+        justify-content: space-between !important;
         align-items: center !important;
-        padding: 0.65rem 1.25rem 0 !important;
-        min-height: 0 !important;
-        background: transparent !important;
-        border-bottom: none !important;
-        box-shadow: none !important;
-        pointer-events: none !important;
+        gap: 1rem !important;
+        padding: 0.85rem 1.25rem !important;
+        background: #f7f3ee !important;
+        border-bottom: 1px solid rgba(100, 137, 137, 0.28) !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06) !important;
       }
-      .sln-full-modal-header--minimal .sln-full-modal-actions,
-      .sln-full-modal-header--minimal .sln-modal-close {
-        pointer-events: auto !important;
+      .sln-section-banner-title-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
       }
-      .sln-full-modal-header--minimal + .sln-full-modal-body {
-        padding-top: 0.25rem !important;
+      .sln-full-modal-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .sln-back-main-btn {
+        padding: 0.42rem 0.8rem;
+        font-size: 0.88rem;
+        white-space: nowrap;
       }
       .opening-offer-banner {
         margin-top: 1.25rem;
@@ -1823,8 +1906,40 @@
         const modalKicker = document.getElementById("sln-full-modal-kicker");
         const modalShell = document.getElementById("sln-modal-content-shell");
         const closeBtn = document.getElementById("sln-full-modal-close");
+        const backMainBtn = document.getElementById("sln-back-to-main-btn");
+        const menuToggleBtn = document.getElementById("sln-menu-toggle-btn");
+        const pulldownNav = document.getElementById("sln-pulldown-nav");
+        const topMenuWrap = document.getElementById("sln-top-menu-wrap");
 
         if (!backdrop || !modal || !modalTitle || !modalKicker || !modalShell || !closeBtn) return;
+
+        function setPulldownOpen(isOpen) {
+          if (!menuToggleBtn || !pulldownNav) return;
+          menuToggleBtn.setAttribute("aria-expanded", String(isOpen));
+          pulldownNav.hidden = !isOpen;
+        }
+
+        function setTopBannerVisible(visible) {
+          if (!topMenuWrap) return;
+          topMenuWrap.hidden = !visible;
+          if (!visible) setPulldownOpen(false);
+        }
+
+        menuToggleBtn?.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const expanded = menuToggleBtn.getAttribute("aria-expanded") === "true";
+          setPulldownOpen(!expanded);
+        });
+
+        document.addEventListener("click", (event) => {
+          if (
+            pulldownNav &&
+            !pulldownNav.hidden &&
+            !event.target.closest("#sln-top-menu-wrap")
+          ) {
+            setPulldownOpen(false);
+          }
+        });
 
         let lastFocusedEl = null;
         let parkedPlacements = [];
@@ -2044,9 +2159,11 @@
             modal.classList.add("is-open");
           });
 
+          setPulldownOpen(false);
+          setTopBannerVisible(false);
           setExpandedState(cleanSlug);
           if (!wasAlreadyOpen) {
-            closeBtn.focus();
+            (backMainBtn || closeBtn).focus();
           }
         }
 
@@ -2066,6 +2183,7 @@
             if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
               lastFocusedEl.focus();
             }
+            setTopBannerVisible(true);
             lastFocusedEl = null;
             closeTimer = null;
           }, 240);
@@ -2100,6 +2218,14 @@
           openCategoryModal(cleanSlug, label, navLink);
         });
 
+        document.addEventListener("click", (event) => {
+          const scheduleCta = event.target.closest("a[href='#schedule']");
+          if (!scheduleCta) return;
+          event.preventDefault();
+          openCategoryModal("schedule", "Schedule & Booking", scheduleCta);
+        });
+
+        backMainBtn?.addEventListener("click", closeCategoryModal);
         closeBtn.addEventListener("click", closeCategoryModal);
         backdrop.addEventListener("click", closeCategoryModal);
 
