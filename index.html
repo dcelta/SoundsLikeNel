@@ -1585,8 +1585,8 @@
       aria-labelledby="sln-full-modal-title"
       hidden
     >
-      <header class="sln-full-modal-header">
-        <div>
+      <header class="sln-full-modal-header sln-full-modal-header--minimal">
+        <div class="sln-sr-only">
           <p id="sln-full-modal-kicker" class="sln-full-modal-kicker">Sounds Like Nel</p>
           <h2 id="sln-full-modal-title" class="sln-full-modal-title">Category</h2>
         </div>
@@ -1595,7 +1595,7 @@
             type="button"
             id="sln-full-modal-close"
             class="sln-modal-close"
-            aria-label="Close modal"
+            aria-label="Close section"
           >
             &times;
           </button>
@@ -1677,6 +1677,38 @@
         text-decoration: underline;
         text-underline-offset: 4px;
         font-weight: 600;
+      }
+      .sln-sr-only {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+      }
+      .sln-full-modal-header--minimal {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 5 !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-items: center !important;
+        padding: 0.65rem 1.25rem 0 !important;
+        min-height: 0 !important;
+        background: transparent !important;
+        border-bottom: none !important;
+        box-shadow: none !important;
+        pointer-events: none !important;
+      }
+      .sln-full-modal-header--minimal .sln-full-modal-actions,
+      .sln-full-modal-header--minimal .sln-modal-close {
+        pointer-events: auto !important;
+      }
+      .sln-full-modal-header--minimal + .sln-full-modal-body {
+        padding-top: 0.25rem !important;
       }
       .opening-offer-banner {
         margin-top: 1.25rem;
