@@ -28,14 +28,17 @@
             type="button"
             id="sln-menu-toggle-btn"
             class="sln-menu-toggle-btn"
+            aria-label="Open section menu"
             aria-expanded="false"
             aria-controls="sln-pulldown-nav"
           >
-            <span>Explore Sessions &amp; Info</span>
-            <span class="sln-menu-caret" aria-hidden="true">&#9662;</span>
+            <svg class="sln-hamburger-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
           </button>
           <nav class="nav-links sln-pulldown-nav" id="sln-pulldown-nav" aria-label="Section navigation" hidden>
-            <a href="#about">About &amp; Qualifications</a>
             <a href="#approach">What To Expect</a>
             <a href="#offerings">Sessions</a>
             <a href="#schedule">Schedule &amp; Booking</a>
@@ -65,8 +68,6 @@
         </div>
       </section>
 
-      <!-- Gated sections: accessible via the top pull-down banner/menu or #schedule links -->
-      <div id="sln-gated-sections" class="sln-gated-sections" hidden>
       <!-- 2. About & Qualifications -->
       <section id="about" class="section">
         <div class="container grid-2">
@@ -116,6 +117,8 @@
         </div>
       </section>
 
+      <!-- Gated sections: accessible via the top pull-down banner/menu or #schedule links -->
+      <div id="sln-gated-sections" class="sln-gated-sections" hidden>
       <!-- 3. What happens in a 1-to-1 session & Instruments -->
       <section id="approach" class="section section-alt">
         <div class="container grid-2">
@@ -1726,15 +1729,14 @@
       .sln-menu-toggle-btn {
         display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
-        padding: 0.5rem 0.9rem;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        padding: 0;
         border-radius: 8px;
         border: 1px solid rgba(100, 137, 137, 0.4);
         background: #ffffff;
         color: inherit;
-        font: inherit;
-        font-weight: 600;
-        font-size: 0.92rem;
         cursor: pointer;
         transition: background-color 0.15s ease, border-color 0.15s ease;
       }
@@ -1743,13 +1745,13 @@
         background: rgba(100, 137, 137, 0.12);
         border-color: #648989;
       }
-      .sln-menu-toggle-btn[aria-expanded="true"] .sln-menu-caret {
-        transform: rotate(180deg);
+      .sln-hamburger-icon {
+        display: block;
       }
-      .sln-menu-caret {
-        display: inline-block;
-        transition: transform 0.2s ease;
-        font-size: 0.85rem;
+      .sln-expanded-section-view {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
       }
       .sln-pulldown-nav[hidden] {
         display: none !important;
@@ -1962,96 +1964,47 @@
           return node;
         }
 
-        function createAccordionItem(titleText, contentNode, index, totalCount) {
-          const item = document.createElement("div");
-          item.className = "sln-accordion-item";
-
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "sln-accordion-trigger";
-          const isOpenByDefault = index === 0 || totalCount === 1;
-          btn.setAttribute("aria-expanded", String(isOpenByDefault));
-
-          const panelId = `sln-acc-panel-${index}-${Math.random().toString(36).slice(2, 7)}`;
-          btn.setAttribute("aria-controls", panelId);
-
-          const labelSpan = document.createElement("span");
-          labelSpan.textContent = titleText;
-
-          const iconSpan = document.createElement("span");
-          iconSpan.className = "sln-accordion-icon";
-          iconSpan.setAttribute("aria-hidden", "true");
-          iconSpan.textContent = "+";
-
-          btn.appendChild(labelSpan);
-          btn.appendChild(iconSpan);
-
-          const panel = document.createElement("div");
-          panel.id = panelId;
-          panel.className = "sln-accordion-panel";
-          panel.hidden = !isOpenByDefault;
-          panel.appendChild(contentNode);
-
-          btn.addEventListener("click", () => {
-            const expanded = btn.getAttribute("aria-expanded") === "true";
-            btn.setAttribute("aria-expanded", String(!expanded));
-            panel.hidden = expanded;
-          });
-
-          item.appendChild(btn);
-          item.appendChild(panel);
-          return item;
+        function createStaticBlock(contentNode, label) {
+          const block = document.createElement("div");
+          block.className = "sln-static-section-block";
+          block.appendChild(parkNode(contentNode, label));
+          return block;
         }
 
-        function buildAccordionFromSection(sectionEl, slug) {
-          const group = document.createElement("div");
-          group.className = "sln-accordion-group";
+        function buildExpandedSectionView(sectionEl, slug) {
+          const view = document.createElement("div");
+          view.className = "sln-expanded-section-view";
 
           if (slug === "offerings") {
             const intro = sectionEl.querySelector(".section-intro");
             if (intro) {
-              group.appendChild(
-                createAccordionItem("Overview & Introductory Pricing", parkNode(intro, "offerings-intro"), 0, 5)
-              );
+              view.appendChild(createStaticBlock(intro, "offerings-intro"));
             }
-            const cards = Array.from(sectionEl.querySelectorAll("#offerings-grid > article.card"));
-            cards.forEach((card, idx) => {
-              const heading = card.querySelector("h3")?.textContent?.trim() || `Session ${idx + 1}`;
-              group.appendChild(createAccordionItem(heading, parkNode(card, `offering-${idx}`), idx + 1, cards.length + 1));
-            });
-            return group;
+            const grid = sectionEl.querySelector("#offerings-grid");
+            if (grid) {
+              view.appendChild(createStaticBlock(grid, "offerings-grid"));
+            }
+            return view;
           }
 
           if (slug === "approach") {
             const gridCols = Array.from(sectionEl.querySelectorAll(".container.grid-2 > div"));
             gridCols.forEach((col, idx) => {
-              const title = idx === 0 ? "What Happens in a 1-to-1 Session & Instruments" : "Live Acoustic Immersion";
-              group.appendChild(createAccordionItem(title, parkNode(col, `approach-${idx}`), idx, gridCols.length));
+              view.appendChild(createStaticBlock(col, `approach-${idx}`));
             });
-            return group;
-          }
-
-          if (slug === "about") {
-            const gridCols = Array.from(sectionEl.querySelectorAll(".container.grid-2 > div"));
-            gridCols.forEach((col, idx) => {
-              const title = idx === 0 ? "Nel's Story & Qualifications" : "Portrait & Practice Bio";
-              group.appendChild(createAccordionItem(title, parkNode(col, `about-${idx}`), idx, gridCols.length));
-            });
-            return group;
+            return view;
           }
 
           if (slug === "faq") {
-            const items = Array.from(sectionEl.querySelectorAll(".good-to-know-list > li"));
-            items.forEach((li, idx) => {
-              const strongText = li.querySelector("strong")?.textContent?.replace(/:$/, "").trim() || `Question ${idx + 1}`;
-              const wrapper = document.createElement("div");
-              wrapper.appendChild(parkNode(li, `faq-${idx}`));
-              group.appendChild(createAccordionItem(strongText, wrapper, idx, items.length));
-            });
-            return group;
+            const faqList = sectionEl.querySelector(".good-to-know-list");
+            if (faqList) {
+              view.appendChild(createStaticBlock(faqList, "faq-list"));
+            }
+            return view;
           }
 
           if (slug === "schedule") {
+            const intro = sectionEl.querySelector(".section-intro");
             const gateBanner = sectionEl.querySelector("#discovery-gate-banner");
             const confirmBanner = sectionEl.querySelector("#booking-confirmation-banner");
             const calInline = sectionEl.querySelector("#my-cal-inline");
@@ -2059,39 +2012,32 @@
             const bookingsPanel = sectionEl.querySelector("#my-bookings-panel");
             const instructorPanel = sectionEl.querySelector("#nelly-instructor-panel");
 
-            const bookingBox = document.createElement("div");
-            [gateBanner, confirmBanner, calInline, calActions, bookingsPanel].forEach((el, idx) => {
-              if (el) bookingBox.appendChild(parkNode(el, `sched-${idx}`));
+            [intro, gateBanner, confirmBanner, calInline, calActions, bookingsPanel].forEach((el, idx) => {
+              if (el) view.appendChild(createStaticBlock(el, `sched-${idx}`));
             });
-            group.appendChild(createAccordionItem("Session Calendar & Bookings", bookingBox, 0, 2));
 
             if (instructorPanel) {
               const isInstructorHash = ["#instructor", "#nelly"].includes((window.location.hash || "").toLowerCase());
               instructorPanel.hidden = !isInstructorHash;
               instructorPanel.open = isInstructorHash;
               if (isInstructorHash) {
-                group.appendChild(
-                  createAccordionItem("Instructor Check-In & Announcements (Nelly)", parkNode(instructorPanel, "sched-instructor"), 1, 2)
-                );
+                view.appendChild(createStaticBlock(instructorPanel, "sched-instructor"));
               }
             }
-            return group;
+            return view;
           }
 
           const container = sectionEl.querySelector(".container") || sectionEl;
           const children = Array.from(container.children).filter((el) => el.tagName !== "H2");
           if (children.length === 0) {
-            const fallbackBox = document.createElement("div");
-            fallbackBox.appendChild(parkNode(container, `${slug}-all`));
-            group.appendChild(createAccordionItem(sectionEl.querySelector("h2")?.textContent?.trim() || slug, fallbackBox, 0, 1));
-            return group;
+            view.appendChild(createStaticBlock(container, `${slug}-all`));
+            return view;
           }
 
           children.forEach((child, idx) => {
-            const heading = child.querySelector("h2, h3, h4")?.textContent?.trim() || `Section ${idx + 1}`;
-            group.appendChild(createAccordionItem(heading, parkNode(child, `${slug}-${idx}`), idx, children.length));
+            view.appendChild(createStaticBlock(child, `${slug}-${idx}`));
           });
-          return group;
+          return view;
         }
 
         let activeModalSlug = "";
@@ -2142,8 +2088,8 @@
           modalTitle.textContent = labelText || heading?.textContent?.trim() || cleanSlug;
           modalKicker.textContent = "Sounds Like Nel";
 
-          const accordionTree = buildAccordionFromSection(targetSection, cleanSlug);
-          modalShell.appendChild(accordionTree);
+          const expandedView = buildExpandedSectionView(targetSection, cleanSlug);
+          modalShell.appendChild(expandedView);
 
           if (cleanSlug === "schedule" && typeof window.mountCalInline === "function") {
             window.mountCalInline();
