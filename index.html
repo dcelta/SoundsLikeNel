@@ -211,8 +211,6 @@
               </article>
             </div>
           </div>
-
-	  
         </div>
       </section>
 
@@ -315,14 +313,14 @@
             <div class="schedule-list" id="my-bookings-list"></div>
           </div>
 
-          <!-- Instructor-only discovery sign-off & announcements (revealed via #instructor or #nelly) -->
+          <!-- Instructor-only discovery sign-off, loyalty settings & announcements (revealed via #instructor or #nelly) -->
           <details id="nelly-instructor-panel" class="card instructor-discovery-panel" style="margin-top: 2rem;" hidden>
             <summary style="cursor: pointer; font-weight: 600;">
               Instructor Check-In (Nelly)
             </summary>
             <div style="margin-top: 1rem;">
               <p class="slot-meta" style="margin-bottom: 0.75rem;">
-                Enter your instructor passcode to load pending 15-minute chats, unlock 1-to-1 bookings for a client by email, or send event announcements.
+                Enter your instructor passcode to load pending 15-minute chats, unlock 1-to-1 bookings for a client by email, configure loyalty rewards, or send event announcements.
               </p>
               <form id="nelly-unlock-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
                 <input
@@ -352,6 +350,33 @@
 
               <p id="nelly-admin-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
               <div id="nelly-pending-list" class="schedule-list" style="margin-top: 0.75rem;"></div>
+
+              <!-- Loyalty Reward Threshold Setting -->
+              <div id="nelly-loyalty-settings-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
+                <h4 style="margin: 0 0 0.35rem;">Loyalty Reward Threshold</h4>
+                <p class="slot-meta" style="margin-bottom: 0.75rem;">
+                  Number of completed, paid full-price sessions required before a client automatically unlocks a loyalty session.
+                </p>
+                <form id="nelly-loyalty-threshold-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                  <label for="nelly-loyalty-threshold-input" style="font-weight: 600;">
+                    Required paid sessions:
+                  </label>
+                  <input
+                    type="number"
+                    id="nelly-loyalty-threshold-input"
+                    min="1"
+                    max="50"
+                    step="1"
+                    value="3"
+                    required
+                    style="width: 84px;"
+                  />
+                  <button type="submit" id="nelly-loyalty-threshold-btn" class="btn btn-secondary">
+                    Save Threshold
+                  </button>
+                </form>
+                <p id="nelly-loyalty-threshold-status" class="slot-meta" style="margin-top: 0.5rem;"></p>
+              </div>
 
               <div id="nelly-announcement-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
                 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -650,6 +675,7 @@
         const SUPABASE_URL = "https://bcpngjwhziiyyimvaqjd.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
         const DISCOVERY_EVENT_TYPE_ID = 8163653;
+        const DEFAULT_REQUIRED_PAID_SESSIONS = 3;
         const STORAGE_KEY = "sln_client_bookings_v1";
         const LAST_EMAIL_KEY = "sln_last_client_email_v1";
         const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
@@ -660,6 +686,7 @@
         let supabase = null;
         let supabasePromise = null;
         let activeCalendarBooking = null;
+        let cachedLoyaltyThreshold = null;
 
         async function getSupabase() {
           if (supabase) return supabase;
@@ -689,6 +716,31 @@
             })();
           }
           return supabasePromise;
+        }
+
+        async function fetchLoyaltyThreshold(forceRefresh = false) {
+          if (!forceRefresh && typeof cachedLoyaltyThreshold === "number") {
+            return cachedLoyaltyThreshold;
+          }
+          try {
+            const res = await fetch(MARK_DISCOVERY_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                apikey: SUPABASE_ANON_KEY
+              },
+              body: JSON.stringify({ action: "get_loyalty_threshold" })
+            });
+            const data = await res.json().catch(() => ({}));
+            const parsed = Number(data?.required_paid_sessions);
+            if (res.ok && Number.isInteger(parsed) && parsed >= 1) {
+              cachedLoyaltyThreshold = parsed;
+              return parsed;
+            }
+          } catch (err) {
+            console.warn("Loyalty threshold fetch fallback:", err);
+          }
+          return cachedLoyaltyThreshold ?? DEFAULT_REQUIRED_PAID_SESSIONS;
         }
 
         function extractAttendeeEmail(payload, booking) {
@@ -1037,6 +1089,8 @@
           const sb = await getSupabase();
           if (!sb) return false;
 
+          const requiredSessions = await fetchLoyaltyThreshold();
+          const sessionWord = requiredSessions === 1 ? "session" : "sessions";
           const nowIso = new Date().toISOString();
 
           const { data: activeLink, error: linkError } = await sb
@@ -1059,7 +1113,7 @@
                 <div>
                   <strong>Loyalty Reward Unlocked</strong>
                   <div class="saved-booking-meta">
-                    You&rsquo;ve completed 3 full-price sessions. Use your personal one-time link to book your loyalty session:
+                    You&rsquo;ve completed ${requiredSessions} full-price ${sessionWord}. Use your personal link to book your loyalty session:
                   </div>
                 </div>
                 <a href="${activeLink.booking_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
@@ -1111,16 +1165,16 @@
             return false;
           }
 
-          const completed = Math.min(count ?? 0, 3);
+          const completed = Math.min(count ?? 0, requiredSessions);
           container.innerHTML = `
             <div class="saved-booking-card" style="margin-bottom: 1rem;">
               <div>
                 <strong>Loyalty Punch Card</strong>
                 <div class="saved-booking-meta">
-                  ${completed} of 3 paid &amp; attended full-price sessions completed toward your next loyalty discount.
+                  ${completed} of ${requiredSessions} paid &amp; attended full-price ${sessionWord} completed toward your next loyalty discount.
                 </div>
               </div>
-              <span class="booking-badge">${completed}/3</span>
+              <span class="booking-badge">${completed}/${requiredSessions}</span>
             </div>
           `;
           return true;
@@ -1214,13 +1268,16 @@
         }
 
         async function callMarkDiscovery(payload, passcode) {
+          const headers = {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_ANON_KEY
+          };
+          if (passcode) {
+            headers["x-admin-passcode"] = passcode;
+          }
           const res = await fetch(MARK_DISCOVERY_URL, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_ANON_KEY,
-              "x-admin-passcode": passcode
-            },
+            headers,
             body: JSON.stringify(payload)
           });
           const data = await res.json().catch(() => ({}));
@@ -1252,6 +1309,11 @@
           if (el) el.textContent = message;
         }
 
+        function setLoyaltyThresholdStatus(message) {
+          const el = document.getElementById("nelly-loyalty-threshold-status");
+          if (el) el.textContent = message;
+        }
+
         function setAnnouncementStatus(message) {
           const el = document.getElementById("nelly-announcement-status");
           if (el) el.textContent = message;
@@ -1263,6 +1325,13 @@
             badge.textContent =
               typeof count === "number" ? `Active subscribers: ${count}` : "Active subscribers: \u2014";
           }
+        }
+
+        async function refreshLoyaltyThresholdInput() {
+          const input = document.getElementById("nelly-loyalty-threshold-input");
+          const current = await fetchLoyaltyThreshold(true);
+          if (input) input.value = String(current);
+          setLoyaltyThresholdStatus(`Currently set to ${current} paid ${current === 1 ? "session" : "sessions"}.`);
         }
 
         async function refreshSubscriberCount(passcode) {
@@ -1280,6 +1349,7 @@
         function setNellyUnlockedUI(unlocked) {
           const emailForm = document.getElementById("nelly-email-complete-form");
           const lockBtn = document.getElementById("nelly-lock-btn");
+          const loyaltySection = document.getElementById("nelly-loyalty-settings-section");
           const annSection = document.getElementById("nelly-announcement-section");
           if (emailForm) {
             emailForm.hidden = !unlocked;
@@ -1289,9 +1359,11 @@
             emailForm.style.alignItems = "center";
           }
           if (lockBtn) lockBtn.hidden = !unlocked;
+          if (loyaltySection) loyaltySection.hidden = !unlocked;
           if (annSection) annSection.hidden = !unlocked;
           if (!unlocked) {
             setSubscriberCountBadge(null);
+            setLoyaltyThresholdStatus("");
             setAnnouncementStatus("");
           }
         }
@@ -1305,7 +1377,10 @@
             const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
             sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
             setNellyUnlockedUI(true);
-            await refreshSubscriberCount(passcode);
+            await Promise.all([
+              refreshLoyaltyThresholdInput(),
+              refreshSubscriberCount(passcode)
+            ]);
 
             if (!bookings || bookings.length === 0) {
               listEl.innerHTML = "";
@@ -1346,6 +1421,46 @@
           const passcode = document.getElementById("nelly-passcode-input")?.value?.trim() || "";
           if (!passcode) return;
           await refreshPendingDiscoveries(passcode);
+        });
+
+        document.getElementById("nelly-loyalty-threshold-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const input = document.getElementById("nelly-loyalty-threshold-input");
+          const saveBtn = document.getElementById("nelly-loyalty-threshold-btn");
+          const requiredPaidSessions = Number(input?.value);
+
+          if (!passcode) {
+            setLoyaltyThresholdStatus("Please unlock the instructor panel first.");
+            return;
+          }
+          if (!Number.isInteger(requiredPaidSessions) || requiredPaidSessions < 1 || requiredPaidSessions > 50) {
+            setLoyaltyThresholdStatus("Enter a whole number between 1 and 50.");
+            return;
+          }
+
+          if (saveBtn) saveBtn.disabled = true;
+          setLoyaltyThresholdStatus("Saving loyalty threshold...");
+          try {
+            const result = await callMarkDiscovery(
+              { action: "set_loyalty_threshold", requiredPaidSessions },
+              passcode
+            );
+            const savedVal = Number(result.required_paid_sessions) || requiredPaidSessions;
+            cachedLoyaltyThreshold = savedVal;
+            if (input) input.value = String(savedVal);
+            setLoyaltyThresholdStatus(
+              `Saved: clients now unlock a loyalty session after ${savedVal} paid ${savedVal === 1 ? "session" : "sessions"}.`
+            );
+            await syncFromSupabase();
+          } catch (err) {
+            setLoyaltyThresholdStatus(err.message);
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+          }
         });
 
         document.getElementById("nelly-email-complete-form")?.addEventListener("submit", async (e) => {
@@ -1623,9 +1738,7 @@
       })();
     </script>
 
-
-
-        <!-- Full-height / full-screen category modal with collapsible accordions -->
+    <!-- Full-height / full-screen category modal with collapsible accordions -->
     <div id="category-modal-backdrop" class="sln-modal-backdrop" hidden></div>
     <section
       id="category-full-modal"
