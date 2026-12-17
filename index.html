@@ -293,6 +293,25 @@
             </div>
           </div>
 
+          <div id="intro-bundle-offer" class="card" hidden style="margin-bottom: 1rem;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;">
+              <strong>Introductory Bundle Offer</strong>
+              <span id="intro-bundle-spots-badge" class="booking-badge">Checking intro spots&hellip;</span>
+            </div>
+            <p class="slot-meta" style="margin-top: 0.5rem;">
+              Special introductory bundle pricing for the first clients during the active offer window, with Tide bank transfer details shown during booking.
+            </p>
+            <a
+              href="https://app.cal.com/nelly-fernandez-kzmccp/intro-bundle"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-secondary"
+              style="margin-top: 0.5rem;"
+            >
+              Book Intro Bundle
+            </a>
+          </div>
+
           <div id="my-cal-inline" class="cal-embed-wrapper"></div>
 
           <div class="cal-actions">
@@ -420,23 +439,52 @@
                 </form>
                 <p id="nelly-bundle-size-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
 
-                <form id="nelly-intro-limit-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.9rem;">
-                  <label for="nelly-intro-limit-input" style="font-weight: 600;">
-                    Intro bundle cap (first N clients):
-                  </label>
-                  <input
-                    type="number"
-                    id="nelly-intro-limit-input"
-                    min="0"
-                    max="500"
-                    step="1"
-                    value="5"
-                    required
-                    style="width: 84px;"
-                  />
-                  <button type="submit" id="nelly-intro-limit-btn" class="btn btn-secondary">
-                    Save Intro Cap
-                  </button>
+                <form id="nelly-intro-limit-form" style="display: grid; gap: 0.65rem; margin-top: 0.9rem;">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.65rem; align-items: end;">
+                    <div>
+                      <label for="nelly-intro-limit-input" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                        Intro bundle cap (first N clients):
+                      </label>
+                      <input
+                        type="number"
+                        id="nelly-intro-limit-input"
+                        min="0"
+                        max="500"
+                        step="1"
+                        value="5"
+                        required
+                        style="width: 100%; max-width: 120px; box-sizing: border-box;"
+                      />
+                    </div>
+                    <div>
+                      <label for="nelly-intro-starts-input" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                        Offer start date (optional):
+                      </label>
+                      <input
+                        type="datetime-local"
+                        id="nelly-intro-starts-input"
+                        style="width: 100%; box-sizing: border-box;"
+                      />
+                    </div>
+                    <div>
+                      <label for="nelly-intro-ends-input" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                        Offer end date (optional):
+                      </label>
+                      <input
+                        type="datetime-local"
+                        id="nelly-intro-ends-input"
+                        style="width: 100%; box-sizing: border-box;"
+                      />
+                    </div>
+                  </div>
+                  <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                    <button type="submit" id="nelly-intro-limit-btn" class="btn btn-secondary">
+                      Save Intro Bundle Window
+                    </button>
+                    <button type="button" id="nelly-intro-clear-dates-btn" class="btn-link">
+                      Clear dates (always-on cap)
+                    </button>
+                  </div>
                 </form>
                 <p id="nelly-intro-limit-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
               </div>
@@ -1415,22 +1463,70 @@
           if (el) el.textContent = message;
         }
 
+        function toLocalDateTimeInput(iso) {
+          if (!iso) return "";
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return "";
+          const pad = (n) => String(n).padStart(2, "0");
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function fromLocalDateTimeInput(val) {
+          if (!val || !String(val).trim()) return null;
+          const d = new Date(val);
+          return Number.isNaN(d.getTime()) ? null : d.toISOString();
+        }
+
         function applyIntroBundleUI(settings) {
           const limit = Number(settings?.intro_bundle_limit ?? 5);
           const booked = Number(settings?.intro_bundles_booked ?? 0);
-          const remaining = Math.max(0, limit - booked);
+          const windowState = settings?.intro_bundle_window_state || "active";
+          const remaining =
+            typeof settings?.intro_bundles_remaining === "number"
+              ? Math.max(0, settings.intro_bundles_remaining)
+              : Math.max(0, limit - booked);
 
           const inputEl = document.getElementById("nelly-intro-limit-input");
-          if (inputEl) inputEl.value = String(limit);
-          setIntroLimitStatus(`Currently ${booked} of ${limit} intro bundle spot(s) booked (${remaining} left).`);
+          const startsEl = document.getElementById("nelly-intro-starts-input");
+          const endsEl = document.getElementById("nelly-intro-ends-input");
+
+          if (inputEl && document.activeElement !== inputEl) inputEl.value = String(limit);
+          if (startsEl && document.activeElement !== startsEl) {
+            startsEl.value = toLocalDateTimeInput(settings?.intro_bundle_starts_at);
+          }
+          if (endsEl && document.activeElement !== endsEl) {
+            endsEl.value = toLocalDateTimeInput(settings?.intro_bundle_ends_at);
+          }
+
+          if (windowState === "upcoming") {
+            setIntroLimitStatus(
+              `Scheduled (opens ${formatSessionDate(settings?.intro_bundle_starts_at)}). Cap: ${limit}.`
+            );
+          } else if (windowState === "expired") {
+            setIntroLimitStatus(
+              `Offer window ended (${formatSessionDate(settings?.intro_bundle_ends_at)}). ${booked} of ${limit} booked.`
+            );
+          } else {
+            setIntroLimitStatus(
+              `Currently ${booked} of ${limit} intro bundle spot(s) booked (${remaining} left).`
+            );
+          }
 
           const offerEl = document.getElementById("intro-bundle-offer");
           const badgeEl = document.getElementById("intro-bundle-spots-badge");
           if (badgeEl) {
-            badgeEl.textContent =
-              remaining > 0 ? `${remaining} of ${limit} intro spots left` : "Intro offer full";
+            if (windowState === "upcoming") {
+              badgeEl.textContent = "Opening soon";
+            } else if (windowState === "expired") {
+              badgeEl.textContent = "Offer window ended";
+            } else {
+              badgeEl.textContent =
+                remaining > 0 ? `${remaining} of ${limit} intro spots left` : "Intro offer full";
+            }
           }
-          if (offerEl) offerEl.hidden = remaining <= 0;
+          if (offerEl) {
+            offerEl.hidden = windowState !== "active" || remaining <= 0;
+          }
         }
 
         async function refreshSiteSettings() {
@@ -1581,20 +1677,40 @@
             document.getElementById("nelly-passcode-input")?.value?.trim() ||
             "";
           const input = document.getElementById("nelly-intro-limit-input");
+          const startsEl = document.getElementById("nelly-intro-starts-input");
+          const endsEl = document.getElementById("nelly-intro-ends-input");
           const saveBtn = document.getElementById("nelly-intro-limit-btn");
           const introBundleLimit = Number(input?.value);
+          const introBundleStartsAt = fromLocalDateTimeInput(startsEl?.value || "");
+          const introBundleEndsAt = fromLocalDateTimeInput(endsEl?.value || "");
           if (!passcode || !Number.isInteger(introBundleLimit)) return;
 
           if (saveBtn) saveBtn.disabled = true;
-          setIntroLimitStatus("Saving intro bundle cap...");
+          setIntroLimitStatus("Saving intro bundle window...");
           try {
-            await callMarkDiscovery({ action: "set_intro_bundle_limit", introBundleLimit }, passcode);
+            await callMarkDiscovery(
+              {
+                action: "set_intro_bundle_limit",
+                introBundleLimit,
+                introBundleStartsAt,
+                introBundleEndsAt
+              },
+              passcode
+            );
             await refreshSiteSettings();
           } catch (err) {
             setIntroLimitStatus(err.message);
           } finally {
             if (saveBtn) saveBtn.disabled = false;
           }
+        });
+
+        document.getElementById("nelly-intro-clear-dates-btn")?.addEventListener("click", () => {
+          const startsEl = document.getElementById("nelly-intro-starts-input");
+          const endsEl = document.getElementById("nelly-intro-ends-input");
+          if (startsEl) startsEl.value = "";
+          if (endsEl) endsEl.value = "";
+          setIntroLimitStatus("Dates cleared. Click 'Save Intro Bundle Window' to apply an always-on cap.");
         });
 
         refreshSiteSettings();
@@ -2422,12 +2538,13 @@
             const intro = sectionEl.querySelector(".section-intro");
             const gateBanner = sectionEl.querySelector("#discovery-gate-banner");
             const confirmBanner = sectionEl.querySelector("#booking-confirmation-banner");
+            const introBundleOffer = sectionEl.querySelector("#intro-bundle-offer");
             const calInline = sectionEl.querySelector("#my-cal-inline");
             const calActions = sectionEl.querySelector(".cal-actions");
             const bookingsPanel = sectionEl.querySelector("#my-bookings-panel");
             const instructorPanel = sectionEl.querySelector("#nelly-instructor-panel");
 
-            [intro, gateBanner, confirmBanner, calInline, calActions, bookingsPanel].forEach((el, idx) => {
+            [intro, gateBanner, confirmBanner, introBundleOffer, calInline, calActions, bookingsPanel].forEach((el, idx) => {
               if (el) view.appendChild(createStaticBlock(el, `sched-${idx}`));
             });
 
