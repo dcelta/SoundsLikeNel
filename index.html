@@ -39,6 +39,7 @@
             </svg>
           </button>
           <nav class="nav-links sln-pulldown-nav" id="sln-pulldown-nav" aria-label="Section navigation" hidden>
+            <a href="#top" data-sln-main-page="true">Main Page</a>
             <a href="#approach">What To Expect</a>
             <a href="#offerings">Sessions</a>
             <a href="#schedule">Schedule &amp; Booking</a>
@@ -2638,7 +2639,7 @@
           });
 
           setPulldownOpen(false);
-          setTopBannerVisible(false);
+          setTopBannerVisible(true);
           setExpandedState(cleanSlug);
           if (!wasAlreadyOpen) {
             (backMainBtn || closeBtn).focus();
@@ -2685,6 +2686,15 @@
 
           const href = navLink.getAttribute("href") || "";
           const cleanSlug = href.replace(/^#/, "").trim().toLowerCase();
+          if (navLink.hasAttribute("data-sln-main-page") || cleanSlug === "top" || cleanSlug === "home") {
+            event.preventDefault();
+            setPulldownOpen(false);
+            if (!modal.hidden) {
+              closeCategoryModal();
+            }
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
           if (!cleanSlug || !document.getElementById(cleanSlug)) return;
 
           event.preventDefault();
