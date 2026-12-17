@@ -314,13 +314,14 @@
           </div>
 
           <!-- Instructor-only discovery sign-off, loyalty settings & announcements (revealed via #instructor or #nelly) -->
+          <!-- Instructor-only discovery sign-off, direct-deposit payment confirmation, loyalty settings & announcements -->
           <details id="nelly-instructor-panel" class="card instructor-discovery-panel" style="margin-top: 2rem;" hidden>
             <summary style="cursor: pointer; font-weight: 600;">
               Instructor Check-In (Nelly)
             </summary>
             <div style="margin-top: 1rem;">
               <p class="slot-meta" style="margin-bottom: 0.75rem;">
-                Enter your instructor passcode to load pending 15-minute chats, unlock 1-to-1 bookings for a client by email, configure loyalty rewards, or send event announcements.
+                Enter your instructor passcode to manage 15-minute chats, mark direct-deposit sessions paid, configure loyalty &amp; bundle settings, or send event announcements.
               </p>
               <form id="nelly-unlock-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
                 <input
@@ -351,12 +352,34 @@
               <p id="nelly-admin-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
               <div id="nelly-pending-list" class="schedule-list" style="margin-top: 0.75rem;"></div>
 
-              <!-- Loyalty Reward Threshold Setting -->
-              <div id="nelly-loyalty-settings-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
-                <h4 style="margin: 0 0 0.35rem;">Loyalty Reward Threshold</h4>
+              <!-- Direct Deposit Payment Confirmation -->
+              <div id="nelly-unpaid-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
+                <h4 style="margin: 0 0 0.35rem;">Confirm Direct Deposit Payment</h4>
                 <p class="slot-meta" style="margin-bottom: 0.75rem;">
-                  Number of completed, paid full-price sessions required before a client automatically unlocks a loyalty session.
+                  Mark a client&rsquo;s session as paid once their Tide bank transfer has arrived. Single full-price sessions count toward loyalty rewards; bundle packages are excluded.
                 </p>
+                <form id="nelly-mark-paid-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                  <input
+                    type="email"
+                    id="nelly-paid-client-email-input"
+                    placeholder="client@example.co.uk"
+                    required
+                  />
+                  <button type="submit" id="nelly-mark-paid-btn" class="btn btn-primary">
+                    Mark Latest Session Paid
+                  </button>
+                </form>
+                <p id="nelly-paid-status" class="slot-meta" style="margin-top: 0.5rem;"></p>
+                <div id="nelly-unpaid-list" class="schedule-list" style="margin-top: 0.75rem;"></div>
+              </div>
+
+              <!-- Loyalty Reward & Bundle Settings -->
+              <div id="nelly-loyalty-settings-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
+                <h4 style="margin: 0 0 0.35rem;">Loyalty &amp; Bundle Settings</h4>
+                <p class="slot-meta" style="margin-bottom: 0.75rem;">
+                  Configure paid sessions required for a loyalty reward, sessions per bundle, and the intro bundle customer cap.
+                </p>
+
                 <form id="nelly-loyalty-threshold-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
                   <label for="nelly-loyalty-threshold-input" style="font-weight: 600;">
                     Required paid sessions:
@@ -375,7 +398,47 @@
                     Save Threshold
                   </button>
                 </form>
-                <p id="nelly-loyalty-threshold-status" class="slot-meta" style="margin-top: 0.5rem;"></p>
+                <p id="nelly-loyalty-threshold-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
+
+                <form id="nelly-bundle-size-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.9rem;">
+                  <label for="nelly-bundle-size-input" style="font-weight: 600;">
+                    Sessions per bundle:
+                  </label>
+                  <input
+                    type="number"
+                    id="nelly-bundle-size-input"
+                    min="2"
+                    max="50"
+                    step="1"
+                    value="4"
+                    required
+                    style="width: 84px;"
+                  />
+                  <button type="submit" id="nelly-bundle-size-btn" class="btn btn-secondary">
+                    Save Bundle Size
+                  </button>
+                </form>
+                <p id="nelly-bundle-size-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
+
+                <form id="nelly-intro-limit-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.9rem;">
+                  <label for="nelly-intro-limit-input" style="font-weight: 600;">
+                    Intro bundle cap (first N clients):
+                  </label>
+                  <input
+                    type="number"
+                    id="nelly-intro-limit-input"
+                    min="0"
+                    max="500"
+                    step="1"
+                    value="5"
+                    required
+                    style="width: 84px;"
+                  />
+                  <button type="submit" id="nelly-intro-limit-btn" class="btn btn-secondary">
+                    Save Intro Cap
+                  </button>
+                </form>
+                <p id="nelly-intro-limit-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
               </div>
 
               <div id="nelly-announcement-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
@@ -466,6 +529,8 @@
               </div>
             </div>
           </details>
+
+	  
         </div>
       </section>
 
@@ -1139,11 +1204,12 @@
             return false;
           }
 
-          let countQuery = sb
+	  let countQuery = sb
             .from("bookings")
             .select("*", { count: "exact", head: true })
             .eq("attendee_email", cleanEmail)
             .eq("is_loyalty", false)
+            .eq("is_bundle", false)
             .eq("is_paid", true)
             .eq("status", "ACCEPTED")
             .eq("no_show", false)
@@ -1334,6 +1400,206 @@
           setLoyaltyThresholdStatus(`Currently set to ${current} paid ${current === 1 ? "session" : "sessions"}.`);
         }
 
+        function setPaidStatus(message) {
+          const el = document.getElementById("nelly-paid-status");
+          if (el) el.textContent = message;
+        }
+
+        function setBundleSizeStatus(message) {
+          const el = document.getElementById("nelly-bundle-size-status");
+          if (el) el.textContent = message;
+        }
+
+        function setIntroLimitStatus(message) {
+          const el = document.getElementById("nelly-intro-limit-status");
+          if (el) el.textContent = message;
+        }
+
+        function applyIntroBundleUI(settings) {
+          const limit = Number(settings?.intro_bundle_limit ?? 5);
+          const booked = Number(settings?.intro_bundles_booked ?? 0);
+          const remaining = Math.max(0, limit - booked);
+
+          const inputEl = document.getElementById("nelly-intro-limit-input");
+          if (inputEl) inputEl.value = String(limit);
+          setIntroLimitStatus(`Currently ${booked} of ${limit} intro bundle spot(s) booked (${remaining} left).`);
+
+          const offerEl = document.getElementById("intro-bundle-offer");
+          const badgeEl = document.getElementById("intro-bundle-spots-badge");
+          if (badgeEl) {
+            badgeEl.textContent =
+              remaining > 0 ? `${remaining} of ${limit} intro spots left` : "Intro offer full";
+          }
+          if (offerEl) offerEl.hidden = remaining <= 0;
+        }
+
+        async function refreshSiteSettings() {
+          try {
+            const data = await callMarkDiscovery({ action: "get_loyalty_threshold" });
+            const thresholdInput = document.getElementById("nelly-loyalty-threshold-input");
+            if (thresholdInput && data.required_paid_sessions != null) {
+              cachedLoyaltyThreshold = Number(data.required_paid_sessions);
+              thresholdInput.value = String(data.required_paid_sessions);
+              setLoyaltyThresholdStatus(
+                `Currently set to ${data.required_paid_sessions} paid ${data.required_paid_sessions === 1 ? "session" : "sessions"}.`
+              );
+            }
+            const bundleInput = document.getElementById("nelly-bundle-size-input");
+            if (bundleInput && data.bundle_sessions_count != null) {
+              bundleInput.value = String(data.bundle_sessions_count);
+              setBundleSizeStatus(`Currently ${data.bundle_sessions_count} sessions per bundle.`);
+            }
+            applyIntroBundleUI(data);
+          } catch (err) {
+            console.warn("Site settings load fallback:", err);
+          }
+        }
+
+        async function refreshUnpaidBookings(passcode) {
+          const listEl = document.getElementById("nelly-unpaid-list");
+          if (!listEl || !passcode) return;
+
+          setPaidStatus("Loading unpaid sessions...");
+          try {
+            const { bookings } = await callMarkDiscovery({ action: "list_unpaid" }, passcode);
+            if (!bookings || bookings.length === 0) {
+              listEl.innerHTML = "";
+              setPaidStatus("No unpaid sessions awaiting direct deposit.");
+              return;
+            }
+
+            setPaidStatus(`${bookings.length} unpaid session(s). Click "Mark Paid" once direct deposit clears.`);
+            listEl.innerHTML = bookings
+              .map((b) => {
+                const bundleTag = b.is_bundle
+                  ? ` <span class="booking-badge">Bundle (no loyalty)</span>`
+                  : "";
+                return `
+                  <div class="saved-booking-card">
+                    <div>
+                      <strong>${b.title || "Session"} &mdash; ${b.attendee_name || b.attendee_email}</strong>${bundleTag}
+                      <div class="saved-booking-meta">${b.attendee_email}</div>
+                      <div class="saved-booking-meta">${formatSessionDate(b.start_time)}</div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-secondary"
+                      data-mark-paid-id="${b.id}"
+                      data-mark-paid-email="${b.attendee_email}"
+                    >Mark Paid</button>
+                  </div>
+                `;
+              })
+              .join("");
+          } catch (err) {
+            listEl.innerHTML = "";
+            setPaidStatus(err.message);
+          }
+        }
+
+        // Remember to show/hide #nelly-unpaid-section inside setNellyUnlockedUI(unlocked):
+        // const unpaidSection = document.getElementById("nelly-unpaid-section");
+        // if (unpaidSection) unpaidSection.hidden = !unlocked;
+
+        document.getElementById("nelly-mark-paid-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const emailInput = document.getElementById("nelly-paid-client-email-input");
+          const submitBtn = document.getElementById("nelly-mark-paid-btn");
+          const clientEmail = emailInput?.value?.trim().toLowerCase() || "";
+          if (!passcode || !clientEmail) return;
+
+          if (submitBtn) submitBtn.disabled = true;
+          setPaidStatus(`Marking latest session paid for ${clientEmail}...`);
+          try {
+            const res = await callMarkDiscovery({ action: "mark_paid", clientEmail }, passcode);
+            if (emailInput) emailInput.value = "";
+            await refreshUnpaidBookings(passcode);
+            await syncFromSupabase();
+            setPaidStatus(`Marked paid: ${res.booking?.title || "Session"} for ${res.booking?.attendee_email || clientEmail}.`);
+          } catch (err) {
+            setPaidStatus(err.message);
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        });
+
+        document.getElementById("nelly-unpaid-list")?.addEventListener("click", async (e) => {
+          const btn = e.target.closest("[data-mark-paid-id]");
+          if (!btn) return;
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const bookingId = btn.getAttribute("data-mark-paid-id") || "";
+          const clientEmail = btn.getAttribute("data-mark-paid-email") || "";
+          if (!passcode || !bookingId) return;
+
+          btn.disabled = true;
+          setPaidStatus(`Confirming payment for ${clientEmail}...`);
+          try {
+            const res = await callMarkDiscovery({ action: "mark_paid", bookingId }, passcode);
+            await refreshUnpaidBookings(passcode);
+            await syncFromSupabase();
+            setPaidStatus(`Marked paid: ${res.booking?.title || "Session"} for ${res.booking?.attendee_email || clientEmail}.`);
+          } catch (err) {
+            setPaidStatus(err.message);
+            btn.disabled = false;
+          }
+        });
+
+        document.getElementById("nelly-bundle-size-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const input = document.getElementById("nelly-bundle-size-input");
+          const saveBtn = document.getElementById("nelly-bundle-size-btn");
+          const bundleSessionsCount = Number(input?.value);
+          if (!passcode || !Number.isInteger(bundleSessionsCount)) return;
+
+          if (saveBtn) saveBtn.disabled = true;
+          setBundleSizeStatus("Saving bundle size...");
+          try {
+            const res = await callMarkDiscovery({ action: "set_bundle_size", bundleSessionsCount }, passcode);
+            setBundleSizeStatus(`Saved: ${res.bundle_sessions_count} sessions per bundle.`);
+          } catch (err) {
+            setBundleSizeStatus(err.message);
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+          }
+        });
+
+        document.getElementById("nelly-intro-limit-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const input = document.getElementById("nelly-intro-limit-input");
+          const saveBtn = document.getElementById("nelly-intro-limit-btn");
+          const introBundleLimit = Number(input?.value);
+          if (!passcode || !Number.isInteger(introBundleLimit)) return;
+
+          if (saveBtn) saveBtn.disabled = true;
+          setIntroLimitStatus("Saving intro bundle cap...");
+          try {
+            await callMarkDiscovery({ action: "set_intro_bundle_limit", introBundleLimit }, passcode);
+            await refreshSiteSettings();
+          } catch (err) {
+            setIntroLimitStatus(err.message);
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+          }
+        });
+
+        refreshSiteSettings();
+
+
         async function refreshSubscriberCount(passcode) {
           if (!passcode) return;
           try {
@@ -1351,6 +1617,14 @@
           const lockBtn = document.getElementById("nelly-lock-btn");
           const loyaltySection = document.getElementById("nelly-loyalty-settings-section");
           const annSection = document.getElementById("nelly-announcement-section");
+	  const unpaidSection = document.getElementById("nelly-unpaid-section");
+          // ...
+          if (unpaidSection) unpaidSection.hidden = !unlocked;
+          // and inside `if (!unlocked) { ... }`:
+          const unpaidList = document.getElementById("nelly-unpaid-list");
+          if (unpaidList) unpaidList.innerHTML = "";
+          setPaidStatus("");
+	  
           if (emailForm) {
             emailForm.hidden = !unlocked;
             emailForm.style.display = unlocked ? "flex" : "none";
@@ -1377,11 +1651,13 @@
             const { bookings } = await callMarkDiscovery({ action: "list_pending" }, passcode);
             sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, passcode);
             setNellyUnlockedUI(true);
+
             await Promise.all([
-              refreshLoyaltyThresholdInput(),
+              refreshUnpaidBookings(passcode),
+              refreshSiteSettings(),
               refreshSubscriberCount(passcode)
             ]);
-
+		  
             if (!bookings || bookings.length === 0) {
               listEl.innerHTML = "";
               setNellyStatus("No pending 15-minute chats.");
