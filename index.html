@@ -2424,24 +2424,9 @@
         const modalKicker = document.getElementById("sln-full-modal-kicker");
         const modalShell = document.getElementById("sln-modal-content-shell");
         const closeBtn = document.getElementById("sln-full-modal-close");
-        const backMainBtn = document.getElementById("sln-back-to-main-btn");
         const menuToggleBtn = document.getElementById("sln-menu-toggle-btn");
         const pulldownNav = document.getElementById("sln-pulldown-nav");
         const topMenuWrap = document.getElementById("sln-top-menu-wrap");
-
-        if (!backdrop || !modal || !modalTitle || !modalKicker || !modalShell || !closeBtn) return;
-
-        function setPulldownOpen(isOpen) {
-          if (!menuToggleBtn || !pulldownNav) return;
-          menuToggleBtn.setAttribute("aria-expanded", String(isOpen));
-          pulldownNav.hidden = !isOpen;
-        }
-
-        function setTopBannerVisible(visible) {
-          if (!topMenuWrap) return;
-          topMenuWrap.hidden = !visible;
-          if (!visible) setPulldownOpen(false);
-        }
 
         menuToggleBtn?.addEventListener("click", (event) => {
           event.stopPropagation();
@@ -2458,6 +2443,20 @@
             setPulldownOpen(false);
           }
         });
+
+        if (!backdrop || !modal || !modalTitle || !modalKicker || !modalShell) return;
+
+        function setPulldownOpen(isOpen) {
+          if (!menuToggleBtn || !pulldownNav) return;
+          menuToggleBtn.setAttribute("aria-expanded", String(isOpen));
+          pulldownNav.hidden = !isOpen;
+        }
+
+        function setTopBannerVisible(visible) {
+          if (!topMenuWrap) return;
+          topMenuWrap.hidden = !visible;
+          if (!visible) setPulldownOpen(false);
+        }
 
         let lastFocusedEl = null;
         let parkedPlacements = [];
@@ -2626,7 +2625,7 @@
           setTopBannerVisible(true);
           setExpandedState(cleanSlug);
           if (!wasAlreadyOpen) {
-            (backMainBtn || closeBtn).focus();
+            closeBtn?.focus();
           }
         }
 
@@ -2658,9 +2657,12 @@
 
         document.addEventListener("click", (event) => {
           const logoLink = event.target.closest(".site-header .logo");
-          if (logoLink && !modal.hidden) {
+          if (logoLink) {
             event.preventDefault();
-            closeCategoryModal();
+            setPulldownOpen(false);
+            if (!modal.hidden) {
+              closeCategoryModal();
+            }
             window.scrollTo({ top: 0, behavior: "smooth" });
             return;
           }
@@ -2697,7 +2699,6 @@
           openCategoryModal("schedule", "Schedule & Booking", scheduleCta);
         });
 
-        backMainBtn?.addEventListener("click", closeCategoryModal);
         closeBtn.addEventListener("click", closeCategoryModal);
         backdrop.addEventListener("click", closeCategoryModal);
 
