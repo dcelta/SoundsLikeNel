@@ -617,7 +617,7 @@
           <p class="section-intro">
             Notes from people who have come along to rest and reset.
           </p>
-          <div class="cards-grid">
+          <div class="cards-grid testimonials-grid">
             <article class="card">
               <p>&ldquo;Nelly is great, she is able to explain very well what&rsquo;s going to happen the space is also special with a lovely setup. I had a great time during all the sessions and will absolutely continue with her.&rdquo;</p>
               <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Ariana</p>
@@ -2437,6 +2437,35 @@
         text-align: center;
         text-decoration: none;
         box-sizing: border-box;
+      }
+      .testimonials-grid {
+        align-items: stretch;
+      }
+      .testimonials-grid .card {
+        display: flex;
+        flex-direction: column;
+        max-height: 220px;
+      }
+      .testimonials-grid .card p:first-child {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding-right: 0.4rem;
+        margin: 0;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(100, 137, 137, 0.45) transparent;
+      }
+      .testimonials-grid .card p:first-child::-webkit-scrollbar {
+        width: 6px;
+      }
+      .testimonials-grid .card p:first-child::-webkit-scrollbar-thumb {
+        background: rgba(100, 137, 137, 0.45);
+        border-radius: 3px;
+      }
+      .testimonials-grid .card .slot-meta {
+        flex: 0 0 auto;
+        margin-top: 0.65rem !important;
+        padding-top: 0.5rem;
+        border-top: 1px solid rgba(100, 137, 137, 0.16);
       }
     </style>
     <script>
