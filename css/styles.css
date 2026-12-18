@@ -2,7 +2,7 @@
   --color-teal: #648989;
   --color-sand: #efddcf;
   --color-rust: #A35331;
-  --color-oat: #edd8b5;
+  --color-oat: white;
 
   --bg-page: var(--color-sand);
   --bg-main: var(--color-sand);
