@@ -613,7 +613,7 @@
       <!-- 8. Testimonials (standalone client quotes while awaiting Google Business Profile link) -->
       <section id="testimonials" class="section section-alt">
         <div class="container">
-          <h2>Testimonials</h2>
+          <h2>Kind Words</h2>
           <p class="section-intro">
             Notes from people who have come along to rest and reset.
           </p>
@@ -640,7 +640,7 @@
             </article>
             <article class="card">
               <p>&ldquo;Nelly is very helpful; she listens to your needs and discomforts and helps you choose the best therapy option.&rdquo;</p>
-              <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Cristina</p>
+              <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Cristina M.</p>
             </article>
             <article class="card">
               <p>&ldquo;I would like to thank my trainer for their support, patience, and understanding throughout the sessions. They created a safe and comfortable environment where I felt able to open up and reflect on my thoughts and feelings. Their guidance and techniques have helped me manage my anxiety more effectively and develop healthier ways of coping with stress. I appreciate their encouragement and the positive impact they have had on my wellbeing. The sessions have been very beneficial, and I am grateful for their support in helping me feel calmer, more confident, and more balanced in my daily life.&rdquo;</p>
@@ -692,7 +692,7 @@
     <!-- 7b. Footer -->
     <footer class="site-footer">
       <div class="container">
-        <div class="footer-brand-row" style="flex-wrap: wrap; gap: 0.75rem;">
+        <div class="footer-brand-row" style="flex-wrap: wrap; gap: 0.75rem; justify-content: center; text-align: center;">
           <a href="#" class="logo" aria-label="Sounds Like Nel">
             <img
               src="assets/images/SLN_Icon_Aqua_RGB.png"
@@ -2466,6 +2466,18 @@
         margin-top: 0.65rem !important;
         padding-top: 0.5rem;
         border-top: 1px solid rgba(100, 137, 137, 0.16);
+      }
+      #offerings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      @media (max-width: 720px) {
+        #offerings-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .site-footer .footer-brand-row {
+        justify-content: center;
+        text-align: center;
       }
     </style>
     <script>
