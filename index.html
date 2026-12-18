@@ -282,7 +282,8 @@
               <strong>Introductory Bundle Offer</strong>
               <span id="intro-bundle-spots-badge" class="booking-badge">Checking intro spots&hellip;</span>
             </div>
-            <p class="slot-meta" style="margin-top: 0.5rem;">
+            <p id="intro-bundle-price-display" style="margin: 0.55rem 0 0; font-size: 1.1rem; font-weight: 600;" hidden></p>
+            <p class="slot-meta" style="margin-top: 0.45rem;">
               Special introductory bundle pricing for the first clients during the active offer window, with Tide bank transfer details shown during booking.
             </p>
             <a
@@ -316,7 +317,6 @@
             <div class="schedule-list" id="my-bookings-list"></div>
           </div>
 
-          <!-- Instructor-only discovery sign-off, loyalty settings & announcements (revealed via #instructor or #nelly) -->
           <!-- Instructor-only discovery sign-off, direct-deposit payment confirmation, loyalty settings & announcements -->
           <details id="nelly-instructor-panel" class="card instructor-discovery-panel" style="margin-top: 2rem;" hidden>
             <summary style="cursor: pointer; font-weight: 600;">
@@ -380,7 +380,7 @@
               <div id="nelly-loyalty-settings-section" hidden style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(100, 137, 137, 0.25);">
                 <h4 style="margin: 0 0 0.35rem;">Loyalty &amp; Bundle Settings</h4>
                 <p class="slot-meta" style="margin-bottom: 0.75rem;">
-                  Configure paid sessions required for a loyalty reward, sessions per bundle, and the intro bundle customer cap.
+                  Configure paid sessions required for a loyalty reward, sessions per bundle, bundle offer price, and the intro bundle customer cap.
                 </p>
 
                 <form id="nelly-loyalty-threshold-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
@@ -422,6 +422,26 @@
                   </button>
                 </form>
                 <p id="nelly-bundle-size-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
+
+                <form id="nelly-bundle-price-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.9rem;">
+                  <label for="nelly-bundle-price-input" style="font-weight: 600;">
+                    Bundle offer price (£):
+                  </label>
+                  <input
+                    type="number"
+                    id="nelly-bundle-price-input"
+                    min="0"
+                    max="5000"
+                    step="0.01"
+                    placeholder="e.g. 240"
+                    required
+                    style="width: 120px;"
+                  />
+                  <button type="submit" id="nelly-bundle-price-btn" class="btn btn-secondary">
+                    Save Bundle Price
+                  </button>
+                </form>
+                <p id="nelly-bundle-price-status" class="slot-meta" style="margin-top: 0.4rem;"></p>
 
                 <form id="nelly-intro-limit-form" style="display: grid; gap: 0.65rem; margin-top: 0.9rem;">
                   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.65rem; align-items: end;">
@@ -561,8 +581,6 @@
               </div>
             </div>
           </details>
-
-	  
         </div>
       </section>
 
@@ -610,7 +628,7 @@
 
       </div><!-- /#sln-gated-sections -->
 
-      <!-- 8. Testimonials (standalone client quotes while awaiting Google Business Profile link) -->
+      <!-- 8. Testimonials -->
       <section id="testimonials" class="section section-alt">
         <div class="container">
           <h2>Kind Words</h2>
@@ -808,6 +826,7 @@
         let supabasePromise = null;
         let activeCalendarBooking = null;
         let cachedLoyaltyThreshold = null;
+        let cachedBundlePrice = null;
 
         async function getSupabase() {
           if (supabase) return supabase;
@@ -837,6 +856,45 @@
             })();
           }
           return supabasePromise;
+        }
+
+        function formatGbpPrice(rawValue) {
+          const num = Number(rawValue);
+          if (!Number.isFinite(num) || num <= 0) return "";
+          const hasDecimals = Math.round(num * 100) % 100 !== 0;
+          return new Intl.NumberFormat("en-GB", {
+            style: "currency",
+            currency: "GBP",
+            minimumFractionDigits: hasDecimals ? 2 : 0,
+            maximumFractionDigits: 2
+          }).format(num);
+        }
+
+        function applyBundlePriceUI(rawPrice) {
+          const num = Number(rawPrice);
+          const hasValidPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(num) && num > 0;
+          cachedBundlePrice = hasValidPrice ? num : null;
+
+          const inputEl = document.getElementById("nelly-bundle-price-input");
+          if (inputEl && document.activeElement !== inputEl) {
+            inputEl.value = hasValidPrice ? String(num) : "";
+          }
+
+          const priceDisplayEl = document.getElementById("intro-bundle-price-display");
+          const formatted = hasValidPrice ? formatGbpPrice(num) : "";
+          if (priceDisplayEl) {
+            if (formatted) {
+              priceDisplayEl.textContent = `Intro bundle price: ${formatted}`;
+              priceDisplayEl.hidden = false;
+            } else {
+              priceDisplayEl.textContent = "";
+              priceDisplayEl.hidden = true;
+            }
+          }
+
+          setBundlePriceStatus(
+            formatted ? `Currently set to ${formatted}.` : "No bundle offer price set yet."
+          );
         }
 
         async function fetchLoyaltyThreshold(forceRefresh = false) {
@@ -1260,7 +1318,7 @@
             return false;
           }
 
-	  let countQuery = sb
+          let countQuery = sb
             .from("bookings")
             .select("*", { count: "exact", head: true })
             .eq("attendee_email", cleanEmail)
@@ -1449,13 +1507,6 @@
           }
         }
 
-        async function refreshLoyaltyThresholdInput() {
-          const input = document.getElementById("nelly-loyalty-threshold-input");
-          const current = await fetchLoyaltyThreshold(true);
-          if (input) input.value = String(current);
-          setLoyaltyThresholdStatus(`Currently set to ${current} paid ${current === 1 ? "session" : "sessions"}.`);
-        }
-
         function setPaidStatus(message) {
           const el = document.getElementById("nelly-paid-status");
           if (el) el.textContent = message;
@@ -1463,6 +1514,11 @@
 
         function setBundleSizeStatus(message) {
           const el = document.getElementById("nelly-bundle-size-status");
+          if (el) el.textContent = message;
+        }
+
+        function setBundlePriceStatus(message) {
+          const el = document.getElementById("nelly-bundle-price-status");
           if (el) el.textContent = message;
         }
 
@@ -1542,7 +1598,8 @@
           if (heroBannerEl && heroOfferTextEl) {
             if (isOfferActive) {
               const spotLabel = remaining === 1 ? "1 intro bundle spot left" : `${remaining} intro bundle spots left`;
-              heroOfferTextEl.textContent = `Introductory bundle offer available (${spotLabel} — see Schedule & Booking for details).`;
+              const priceSuffix = cachedBundlePrice ? ` at ${formatGbpPrice(cachedBundlePrice)}` : "";
+              heroOfferTextEl.textContent = `Introductory bundle offer available${priceSuffix} (${spotLabel} — see Schedule & Booking for details).`;
               heroBannerEl.hidden = false;
               heroBannerEl.style.display = "inline-block";
             } else {
@@ -1569,6 +1626,9 @@
               bundleInput.value = String(data.bundle_sessions_count);
               setBundleSizeStatus(`Currently ${data.bundle_sessions_count} sessions per bundle.`);
             }
+            const rawBundlePrice =
+              data.bundle_offer_price ?? data.bundle_price ?? data.bundlePrice ?? null;
+            applyBundlePriceUI(rawBundlePrice);
             applyIntroBundleUI(data);
           } catch (err) {
             console.warn("Site settings load fallback:", err);
@@ -1616,10 +1676,6 @@
             setPaidStatus(err.message);
           }
         }
-
-        // Remember to show/hide #nelly-unpaid-section inside setNellyUnlockedUI(unlocked):
-        // const unpaidSection = document.getElementById("nelly-unpaid-section");
-        // if (unpaidSection) unpaidSection.hidden = !unlocked;
 
         document.getElementById("nelly-mark-paid-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
@@ -1694,6 +1750,40 @@
           }
         });
 
+        document.getElementById("nelly-bundle-price-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const input = document.getElementById("nelly-bundle-price-input");
+          const saveBtn = document.getElementById("nelly-bundle-price-btn");
+          const bundlePrice = Number(input?.value);
+
+          if (!passcode) {
+            setBundlePriceStatus("Please unlock the instructor panel first.");
+            return;
+          }
+          if (!Number.isFinite(bundlePrice) || bundlePrice < 0) {
+            setBundlePriceStatus("Enter a valid bundle price in GBP.");
+            return;
+          }
+
+          if (saveBtn) saveBtn.disabled = true;
+          setBundlePriceStatus("Saving bundle price...");
+          try {
+            const res = await callMarkDiscovery({ action: "set_bundle_price", bundlePrice }, passcode);
+            const savedPrice = res.bundle_offer_price ?? res.bundle_price ?? res.bundlePrice ?? bundlePrice;
+            applyBundlePriceUI(savedPrice);
+            await refreshSiteSettings();
+            setBundlePriceStatus(`Saved: ${formatGbpPrice(savedPrice)}.`);
+          } catch (err) {
+            setBundlePriceStatus(err.message);
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+          }
+        });
+
         document.getElementById("nelly-intro-limit-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const passcode =
@@ -1739,7 +1829,6 @@
 
         refreshSiteSettings();
 
-
         async function refreshSubscriberCount(passcode) {
           if (!passcode) return;
           try {
@@ -1757,14 +1846,12 @@
           const lockBtn = document.getElementById("nelly-lock-btn");
           const loyaltySection = document.getElementById("nelly-loyalty-settings-section");
           const annSection = document.getElementById("nelly-announcement-section");
-	  const unpaidSection = document.getElementById("nelly-unpaid-section");
-          // ...
+          const unpaidSection = document.getElementById("nelly-unpaid-section");
           if (unpaidSection) unpaidSection.hidden = !unlocked;
-          // and inside `if (!unlocked) { ... }`:
           const unpaidList = document.getElementById("nelly-unpaid-list");
           if (unpaidList) unpaidList.innerHTML = "";
           setPaidStatus("");
-	  
+
           if (emailForm) {
             emailForm.hidden = !unlocked;
             emailForm.style.display = unlocked ? "flex" : "none";
@@ -1797,7 +1884,7 @@
               refreshSiteSettings(),
               refreshSubscriberCount(passcode)
             ]);
-		  
+
             if (!bookings || bookings.length === 0) {
               listEl.innerHTML = "";
               setNellyStatus("No pending 15-minute chats.");
@@ -2782,7 +2869,7 @@
           openCategoryModal("schedule", "Schedule & Booking", scheduleCta);
         });
 
-        closeBtn.addEventListener("click", closeCategoryModal);
+        closeBtn?.addEventListener("click", closeCategoryModal);
         backdrop.addEventListener("click", closeCategoryModal);
 
         document.addEventListener("keydown", (event) => {
