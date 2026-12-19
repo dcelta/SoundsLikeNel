@@ -203,7 +203,7 @@
         <div class="container">
           <h2>How to book with me</h2>
           <p class="section-intro">
-            Sessions run on weekday evenings and weekends, in North London.  As I open my doors to new clients, all 1-to-1 sessions are at an introductory price—a lovely chance to set aside some time for yourself and see what sound therapy feels like.
+            Sessions run on weekday evenings and weekends, in North London. As I open my doors to new clients, all 1-to-1 sessions are at an introductory price—a lovely chance to set aside some time for yourself and see what sound therapy feels like.
           </p>
           <div class="cards-grid" id="offerings-grid">
             <article class="card">
@@ -314,6 +314,7 @@
               You&rsquo;re booked! A confirmation email and calendar invite are on their way, with links to change or cancel if you need to. See you soon.
             </p>
             <div id="loyalty-reward-banner"></div>
+            <div id="bundle-progress-banner"></div>
             <div class="schedule-list" id="my-bookings-list"></div>
           </div>
 
@@ -1187,7 +1188,7 @@
           }
         }
 
-        function renderBookingsList(items, hasLoyaltyBanner = false) {
+        function renderBookingsList(items, hasBanner = false) {
           const panel = document.getElementById("my-bookings-panel");
           const listEl = document.getElementById("my-bookings-list");
           if (!panel || !listEl) return;
@@ -1196,7 +1197,7 @@
             (b) => (b.status || "").toUpperCase() !== "CANCELLED"
           );
 
-          if (bookings.length === 0 && !hasLoyaltyBanner) {
+          if (bookings.length === 0 && !hasBanner) {
             panel.hidden = true;
             listEl.innerHTML = "";
             return;
@@ -1253,6 +1254,56 @@
           }
 
           return Boolean(data);
+        }
+
+        async function renderBundleProgress(email) {
+          const container = document.getElementById("bundle-progress-banner");
+          if (!container) return false;
+
+          const cleanEmail = (email || "").toLowerCase().trim();
+          if (!cleanEmail) {
+            container.innerHTML = "";
+            return false;
+          }
+
+          try {
+            const progress = await callMarkDiscovery({
+              action: "get_bundle_progress",
+              clientEmail: cleanEmail
+            });
+
+            if (!progress?.has_bundle) {
+              container.innerHTML = "";
+              return false;
+            }
+
+            const completed = Number(progress.completed ?? 0);
+            const total = Number(progress.total ?? 4);
+            const upcoming = Number(progress.upcoming ?? 0);
+            const remaining = Number(progress.remaining_to_attend ?? Math.max(0, total - completed));
+            const cycle = Number(progress.cycle_number ?? 1);
+            const priceText =
+              progress.price_snapshot !== null && progress.price_snapshot !== undefined
+                ? ` &middot; Locked-in price: ${formatGbpPrice(progress.price_snapshot)}`
+                : "";
+
+            container.innerHTML = `
+              <div class="saved-booking-card" style="margin-bottom: 1rem;">
+                <div>
+                  <strong>Bundle Progress (Cycle ${cycle})</strong>
+                  <div class="saved-booking-meta">
+                    ${completed} of ${total} sessions attended &middot; ${upcoming} upcoming &middot; ${remaining} left to attend${priceText}
+                  </div>
+                </div>
+                <span class="booking-badge">${completed}/${total}</span>
+              </div>
+            `;
+            return true;
+          } catch (err) {
+            console.warn("Bundle progress lookup error:", err);
+            container.innerHTML = "";
+            return false;
+          }
         }
 
         async function renderLoyaltyReward(email) {
@@ -1372,8 +1423,10 @@
 
           if (!email) {
             setDiscoveryBannerState({ unlocked: false, email: "" });
-            const banner = document.getElementById("loyalty-reward-banner");
-            if (banner) banner.innerHTML = "";
+            const loyaltyBanner = document.getElementById("loyalty-reward-banner");
+            if (loyaltyBanner) loyaltyBanner.innerHTML = "";
+            const bundleBanner = document.getElementById("bundle-progress-banner");
+            if (bundleBanner) bundleBanner.innerHTML = "";
             renderBookingsList(cached, false);
             return;
           }
@@ -1438,13 +1491,17 @@
           }
           setDiscoveryBannerState({ unlocked: discoveryDone, email: cleanEmail });
 
-          let hasBanner = false;
-          try {
-            hasBanner = await renderLoyaltyReward(cleanEmail);
-          } catch (err) {
-            console.error("Loyalty reward render error:", err);
-          }
-          renderBookingsList(listToRender, hasBanner);
+          const [hasLoyaltyBanner, hasBundleBanner] = await Promise.all([
+            renderLoyaltyReward(cleanEmail).catch((err) => {
+              console.error("Loyalty reward render error:", err);
+              return false;
+            }),
+            renderBundleProgress(cleanEmail).catch((err) => {
+              console.error("Bundle progress render error:", err);
+              return false;
+            })
+          ]);
+          renderBookingsList(listToRender, Boolean(hasLoyaltyBanner || hasBundleBanner));
         }
 
         async function callMarkDiscovery(payload, passcode) {
@@ -2232,8 +2289,10 @@
           localStorage.removeItem(STORAGE_KEY);
           localStorage.removeItem(LAST_EMAIL_KEY);
           setDiscoveryBannerState({ unlocked: false, email: "" });
-          const banner = document.getElementById("loyalty-reward-banner");
-          if (banner) banner.innerHTML = "";
+          const loyaltyBanner = document.getElementById("loyalty-reward-banner");
+          if (loyaltyBanner) loyaltyBanner.innerHTML = "";
+          const bundleBanner = document.getElementById("bundle-progress-banner");
+          if (bundleBanner) bundleBanner.innerHTML = "";
           renderBookingsList([], false);
         });
 
@@ -2886,3 +2945,4 @@
     </script>
   </body>
 </html>
+
