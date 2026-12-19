@@ -296,6 +296,30 @@
             </button>
           </div>
 
+          <div id="client-lookup-card" class="card" style="margin-bottom: 1rem;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">
+              <div>
+                <strong>Already booked? View your sessions</strong>
+                <p class="slot-meta" style="margin: 0.25rem 0 0;">
+                  Enter the email address you used on Cal.com to load your upcoming bookings, bundle progress, and loyalty card.
+                </p>
+              </div>
+              <form id="client-email-lookup-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                <input
+                  type="email"
+                  id="client-lookup-email-input"
+                  placeholder="you@example.co.uk"
+                  required
+                  style="min-width: 220px;"
+                />
+                <button type="submit" id="client-lookup-submit-btn" class="btn btn-secondary">
+                  Check Bookings
+                </button>
+              </form>
+            </div>
+            <p id="client-lookup-status" class="slot-meta" style="margin: 0.5rem 0 0;"></p>
+          </div>
+
           <div class="my-bookings-panel" id="my-bookings-panel" hidden>
             <div class="my-bookings-header">
               <h3>Your Upcoming Sessions</h3>
@@ -1000,10 +1024,11 @@
 
         function escapeIcsText(str = "") {
           return String(str)
-            .replace(/\\/g, "\\\\")
-            .replace(/;/g, "\\;")
-            .replace(/,/g, "\\,")
-            .replace(/\r?\n/g, "\\n");
+            .replace(/\/g, "\\")
+            .replace(/;/g, "\;")
+            .replace(/,/g, "\,")
+            .replace(/?
+/g, "\n");
         }
 
         function buildCalendarDescription(booking) {
@@ -1030,7 +1055,8 @@
             lines.push(`Cancel: ${cancelUrl}`);
           }
 
-          return lines.join("\n");
+          return lines.join("
+");
         }
 
         function buildGoogleCalendarUrl(booking, startDt, endDt) {
@@ -1070,7 +1096,8 @@
             `DESCRIPTION:${escapeIcsText(buildCalendarDescription(booking))}`,
             "END:VEVENT",
             "END:VCALENDAR"
-          ].join("\r\n");
+          ].join("
+");
 
           const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
           const url = URL.createObjectURL(blob);
@@ -1402,13 +1429,19 @@
           return true;
         }
 
-        async function syncFromSupabase() {
-          const cached = loadStoredBookings();
+        async function syncFromSupabase(overrideEmail = "") {
+          const cleanOverride = (overrideEmail || "").trim().toLowerCase();
+          const rawCached = loadStoredBookings();
+          const cached = cleanOverride
+            ? rawCached.filter((b) => (b.attendeeEmail || "").toLowerCase() === cleanOverride)
+            : rawCached;
+
           if (cached.length > 0) {
             renderBookingsList(cached, false);
           }
 
           const email =
+            cleanOverride ||
             cached.find((b) => b.attendeeEmail)?.attendeeEmail ||
             loadLastEmail();
 
@@ -1495,6 +1528,48 @@
           renderBookingsList(listToRender, Boolean(hasLoyaltyBanner || hasBundleBanner));
         }
 
+        function setClientLookupStatus(msg) {
+          const el = document.getElementById("client-lookup-status");
+          if (el) el.textContent = msg || "";
+        }
+
+        function hydrateLookupInputFromStorage() {
+          const input = document.getElementById("client-lookup-email-input");
+          if (input && document.activeElement !== input) {
+            input.value = loadLastEmail() || "";
+          }
+        }
+
+        document.getElementById("client-email-lookup-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const input = document.getElementById("client-lookup-email-input");
+          const btn = document.getElementById("client-lookup-submit-btn");
+          const email = (input?.value || "").trim().toLowerCase();
+          if (!email) return;
+
+          if (btn) btn.disabled = true;
+          setClientLookupStatus(`Checking bookings for ${email}...`);
+          try {
+            saveLastEmail(email);
+            saveStoredBookings([]);
+            await syncFromSupabase(email);
+
+            const panelHidden = document.getElementById("my-bookings-panel")?.hidden;
+            setClientLookupStatus(
+              panelHidden
+                ? `No active bookings or bundle/loyalty records found for ${email}.`
+                : `Showing records for ${email}.`
+            );
+          } catch (err) {
+            console.error("Client lookup error:", err);
+            setClientLookupStatus("Could not look up bookings right now. Please try again.");
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+
+        window.syncClientBookingsByEmail = (email) => syncFromSupabase(email);
+
         async function callMarkDiscovery(payload, passcode) {
           const headers = {
             "Content-Type": "application/json",
@@ -1551,7 +1626,7 @@
           const badge = document.getElementById("nelly-subscriber-count-badge");
           if (badge) {
             badge.textContent =
-              typeof count === "number" ? `Active subscribers: ${count}` : "Active subscribers: \u2014";
+              typeof count === "number" ? `Active subscribers: ${count}` : "Active subscribers: —";
           }
         }
 
@@ -2200,7 +2275,11 @@
             console.error("Event subscriber save error:", err);
             const subject = encodeURIComponent("New session dates mailing list");
             const body = encodeURIComponent(
-              `Hi Nelly,\n\nPlease add ${subscriberEmail} to your list to hear about new sound bath and session dates first.\n\nThanks!`
+              `Hi Nelly,
+
+Please add ${subscriberEmail} to your list to hear about new sound bath and session dates first.
+
+Thanks!`
             );
             if (statusEl) {
               statusEl.innerHTML = `Couldn't save directly just now. <a href="mailto:nelly@soundslikenel.com?subject=${subject}&body=${body}">Click here to email Nelly directly</a> so you don't miss new dates.`;
@@ -2251,6 +2330,7 @@
 
             renderBookingsList(existing);
             openAddToCalendarModal(entry);
+            hydrateLookupInputFromStorage();
             setTimeout(syncFromSupabase, 1500);
           }
         });
@@ -2265,6 +2345,7 @@
             }
             const email = loadLastEmail();
             if (email) {
+              hydrateLookupInputFromStorage();
               setTimeout(syncFromSupabase, 1500);
             }
           }
@@ -2284,10 +2365,14 @@
           if (loyaltyBanner) loyaltyBanner.innerHTML = "";
           const bundleBanner = document.getElementById("bundle-progress-banner");
           if (bundleBanner) bundleBanner.innerHTML = "";
+          const lookupInput = document.getElementById("client-lookup-email-input");
+          if (lookupInput) lookupInput.value = "";
+          setClientLookupStatus("");
           renderBookingsList([], false);
         });
 
         syncFromSupabase();
+        hydrateLookupInputFromStorage();
       })();
     </script>
 
@@ -2745,10 +2830,11 @@
             const introBundleOffer = sectionEl.querySelector("#intro-bundle-offer");
             const calInline = sectionEl.querySelector("#my-cal-inline");
             const calActions = sectionEl.querySelector(".cal-actions");
+            const lookupCard = sectionEl.querySelector("#client-lookup-card");
             const bookingsPanel = sectionEl.querySelector("#my-bookings-panel");
             const instructorPanel = sectionEl.querySelector("#nelly-instructor-panel");
 
-            [intro, gateBanner, confirmBanner, introBundleOffer, calInline, calActions, bookingsPanel].forEach((el, idx) => {
+            [intro, gateBanner, confirmBanner, introBundleOffer, calInline, calActions, lookupCard, bookingsPanel].forEach((el, idx) => {
               if (el) view.appendChild(createStaticBlock(el, `sched-${idx}`));
             });
 
@@ -2936,4 +3022,3 @@
     </script>
   </body>
 </html>
-
