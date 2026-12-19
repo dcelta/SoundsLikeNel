@@ -827,6 +827,7 @@
         const STORAGE_KEY = "sln_client_bookings_v1";
         const LAST_EMAIL_KEY = "sln_last_client_email_v1";
         const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
+        const PENDING_LOCAL_TTL_MS = 60 * 1000;
         const MARK_DISCOVERY_URL = `${SUPABASE_URL}/functions/v1/mark-discovery-complete`;
         const SEND_ANNOUNCEMENT_URL = `${SUPABASE_URL}/functions/v1/send-event-announcement`;
         const INSTRUCTOR_HASHES = new Set(["#instructor", "#nelly"]);
@@ -1476,13 +1477,15 @@
                 });
 
                 const serverUids = new Set(serverList.map((item) => item.uid));
-                const pendingLocal = cached.filter(
-                  (item) =>
-                    item.uid &&
-                    (item.attendeeEmail || "").toLowerCase() === cleanEmail &&
-                    !serverUids.has(item.uid) &&
-                    (item.status || "").toUpperCase() !== "CANCELLED"
-                );
+                const nowMs = Date.now();
+                const pendingLocal = cached.filter((item) => {
+                  if (!item?.uid) return false;
+                  if ((item.attendeeEmail || "").toLowerCase() !== cleanEmail) return false;
+                  if (serverUids.has(item.uid)) return false;
+                  if ((item.status || "").toUpperCase() === "CANCELLED") return false;
+                  const savedAtMs = Number(item.savedAt || 0);
+                  return savedAtMs > 0 && nowMs - savedAtMs <= PENDING_LOCAL_TTL_MS;
+                });
 
                 listToRender = [...serverList, ...pendingLocal].sort(
                   (a, b) => new Date(a.startTime) - new Date(b.startTime)
@@ -2173,7 +2176,8 @@
               attendeeEmail,
               status: booking.status || "ACCEPTED",
               rescheduleUrl: booking.rescheduleUrl || payload.rescheduleUrl || booking.urls?.reschedule || "",
-              cancelUrl: booking.cancelUrl || payload.cancelUrl || booking.urls?.cancel || ""
+              cancelUrl: booking.cancelUrl || payload.cancelUrl || booking.urls?.cancel || "",
+              savedAt: Date.now()
             };
 
             const existing = loadStoredBookings();
