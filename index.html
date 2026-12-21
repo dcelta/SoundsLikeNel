@@ -603,6 +603,31 @@
                   </form>
 
                   <p id="nelly-announcement-status" class="slot-meta" style="margin-top: 0.75rem;"></p>
+
+                  <details id="nelly-subscribers-drawer" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(100, 137, 137, 0.2);">
+                    <summary style="cursor: pointer; font-weight: 600;">
+                      Manage Subscribers (View, Add, Remove)
+                    </summary>
+                    <div style="margin-top: 0.85rem;">
+                      <form id="nelly-add-subscriber-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+                        <input
+                          type="email"
+                          id="nelly-new-subscriber-email"
+                          placeholder="new.guest@example.co.uk"
+                          required
+                        />
+                        <button type="submit" id="nelly-add-subscriber-btn" class="btn btn-secondary">
+                          Add Subscriber
+                        </button>
+                        <button type="button" id="nelly-reload-subscribers-btn" class="btn-link">
+                          Reload list
+                        </button>
+                      </form>
+
+                      <p id="nelly-subscribers-status" class="slot-meta" style="margin-top: 0.5rem;"></p>
+                      <div id="nelly-subscribers-list" class="schedule-list" style="margin-top: 0.65rem;"></div>
+                    </div>
+                  </details>
                 </div>
               </div>
             </details>
@@ -1991,6 +2016,126 @@
           }
         }
 
+        function setSubscribersStatus(message) {
+          const el = document.getElementById("nelly-subscribers-status");
+          if (el) el.textContent = message;
+        }
+
+        function escapeSubscriberHtml(str = "") {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        async function refreshSubscribersList(passcode) {
+          const listEl = document.getElementById("nelly-subscribers-list");
+          if (!listEl || !passcode) return;
+
+          setSubscribersStatus("Loading subscribers...");
+          try {
+            const data = await callSendAnnouncement({ action: "list_subscribers" }, passcode);
+            const rows = Array.isArray(data.subscribers) ? data.subscribers : [];
+            setSubscriberCountBadge(rows.length);
+
+            if (rows.length === 0) {
+              listEl.innerHTML = "";
+              setSubscribersStatus("No active subscribers yet.");
+              return;
+            }
+
+            setSubscribersStatus(`${rows.length} active subscriber(s).`);
+            listEl.innerHTML = rows
+              .map((row) => {
+                const safeEmail = escapeSubscriberHtml(row.email || "");
+                const safeSource = escapeSubscriberHtml(row.source || "signup");
+                const safeId = escapeSubscriberHtml(row.id || "");
+                return `
+                  <div class="saved-booking-card">
+                    <div>
+                      <strong>${safeEmail}</strong>
+                      <div class="saved-booking-meta">Source: ${safeSource}</div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-link"
+                      data-delete-subscriber-id="${safeId}"
+                      data-delete-subscriber-email="${safeEmail}"
+                    >Remove</button>
+                  </div>
+                `;
+              })
+              .join("");
+          } catch (err) {
+            listEl.innerHTML = "";
+            setSubscribersStatus(err.message);
+          }
+        }
+
+        document.getElementById("nelly-add-subscriber-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const input = document.getElementById("nelly-new-subscriber-email");
+          const btn = document.getElementById("nelly-add-subscriber-btn");
+          const email = (input?.value || "").trim().toLowerCase();
+          if (!passcode || !email) return;
+
+          if (btn) btn.disabled = true;
+          setSubscribersStatus(`Adding ${email}...`);
+          try {
+            await callSendAnnouncement({ action: "add_subscriber", email }, passcode);
+            if (input) input.value = "";
+            await refreshSubscribersList(passcode);
+            setSubscribersStatus(`Added ${email} to active subscribers.`);
+          } catch (err) {
+            setSubscribersStatus(err.message);
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+
+        document.getElementById("nelly-reload-subscribers-btn")?.addEventListener("click", async () => {
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          if (!passcode) {
+            setSubscribersStatus("Unlock the instructor panel first.");
+            return;
+          }
+          await refreshSubscribersList(passcode);
+        });
+
+        document.getElementById("nelly-subscribers-list")?.addEventListener("click", async (e) => {
+          const btn = e.target.closest("[data-delete-subscriber-id], [data-delete-subscriber-email]");
+          if (!btn) return;
+
+          const passcode =
+            sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+            document.getElementById("nelly-passcode-input")?.value?.trim() ||
+            "";
+          const id = btn.getAttribute("data-delete-subscriber-id") || "";
+          const email = btn.getAttribute("data-delete-subscriber-email") || "";
+          if (!passcode || (!id && !email)) return;
+
+          if (!window.confirm(`Remove ${email || "this subscriber"} from the list?`)) return;
+
+          btn.disabled = true;
+          setSubscribersStatus(`Removing ${email}...`);
+          try {
+            await callSendAnnouncement({ action: "delete_subscriber", id, email }, passcode);
+            await refreshSubscribersList(passcode);
+            setSubscribersStatus(`Removed ${email}.`);
+          } catch (err) {
+            setSubscribersStatus(err.message);
+            btn.disabled = false;
+          }
+        });
+
         function setNellyUnlockedUI(unlocked) {
           const emailForm = document.getElementById("nelly-email-complete-form");
           const lockBtn = document.getElementById("nelly-lock-btn");
@@ -2029,7 +2174,8 @@
             await Promise.all([
               refreshUnpaidBookings(passcode),
               refreshSiteSettings(),
-              refreshSubscriberCount(passcode)
+              refreshSubscriberCount(passcode),
+              refreshSubscribersList(passcode)
             ]);
             if (!bookings || bookings.length === 0) {
               listEl.innerHTML = "";
@@ -2222,6 +2368,9 @@
           const listEl = document.getElementById("nelly-pending-list");
           if (passInput) passInput.value = "";
           if (listEl) listEl.innerHTML = "";
+          const subListEl = document.getElementById("nelly-subscribers-list");
+          if (subListEl) subListEl.innerHTML = "";
+          setSubscribersStatus("");
           setNellyUnlockedUI(false);
           setNellyStatus("Locked.");
         });
