@@ -207,6 +207,16 @@
             </p>
             <div class="cards-grid" id="offerings-grid">
               <article class="card">
+                <h3>Free 15-minute chat</h3>
+                <p>
+                  A quick call to get to know each other, talk about what you&rsquo;d like from sound therapy, and make sure it feels right for you.
+                </p>
+                <p class="slot-meta" style="margin-top: 0.6rem;">
+                  Free &middot; Phone or video &middot; Needed before your first 1-to-1 session (not required for group sound baths)
+                </p>
+              </article>
+
+              <article class="card">
                 <h3>1-to-1 Sound Therapy</h3>
                 <p>
                   A private session shaped around you. That might mean stress, trouble winding down for sleep, or making gentle space for grief.
@@ -274,9 +284,24 @@
               </div>
               <p id="intro-bundle-price-display" style="margin: 0.55rem 0 0; font-size: 1.1rem; font-weight: 600;" hidden></p>
               <p class="slot-meta" style="margin-top: 0.45rem;">
-                Special introductory bundle pricing for the first clients during the active offer window, with Tide bank transfer details shown during booking.
+                Includes 1&times; 150-minute (2.5 hr) session and 3&times; 90-minute sessions per bundle cycle, with Tide bank transfer details shown during booking.
               </p>
+
+              <!-- Option A: conditional allowance-gated booking buttons -->
+              <div id="bundle-allowance-actions" class="bundle-actions" style="margin-top: 0.65rem;" hidden>
+                <p id="bundle-allowance-summary" class="slot-meta" style="margin: 0 0 0.55rem; font-weight: 600;"></p>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                  <button type="button" id="btn-book-150" class="btn btn-secondary" hidden>
+                    Book 150-min Session
+                  </button>
+                  <button type="button" id="btn-book-90" class="btn btn-secondary" hidden>
+                    Book 90-min Session
+                  </button>
+                </div>
+              </div>
+
               <a
+                id="intro-bundle-fallback-link"
                 href="https://cal.com/nelly-fernandez-kzmccp/intro-bundle-offer"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -777,15 +802,17 @@
 
       Cal("init", { origin: "https://app.cal.com" });
 
-      function mountCalInline() {
+      function mountCalInline(calLinkOverride, prefillEmail) {
         const oldEl = document.getElementById("my-cal-inline");
         if (!oldEl) return;
         const freshEl = oldEl.cloneNode(false);
         oldEl.replaceWith(freshEl);
+        const config = { layout: "month_view", theme: "light" };
+        if (prefillEmail) config.email = prefillEmail;
         Cal("inline", {
           elementOrSelector: "#my-cal-inline",
-          calLink: CAL_LINK,
-          config: { layout: "month_view", theme: "light" }
+          calLink: calLinkOverride || CAL_LINK,
+          config
         });
       }
 
@@ -814,6 +841,15 @@
         const SUPABASE_ANON_KEY = "sb_publishable_slCa8Ft-IOv9rxX4qiQDew_tnxrcxSA";
         const DISCOVERY_EVENT_TYPE_ID = 8163653;
         const DEFAULT_REQUIRED_PAID_SESSIONS = 3;
+
+        // Option A: Update these slugs & event type IDs to match your Cal.com links / Supabase secrets
+        const BUNDLE_LINKS = {
+          150: "nelly-fernandez-kzmccp/intro-bundle-offer",
+          90: "nelly-fernandez-kzmccp/bundle-90min-session"
+        };
+        const BUNDLE_150_IDS = [];
+        const BUNDLE_90_IDS = [];
+
         const STORAGE_KEY = "sln_client_bookings_v1";
         const LAST_EMAIL_KEY = "sln_last_client_email_v1";
         const ADMIN_PASSCODE_SESSION_KEY = "sln_nelly_passcode_v1";
@@ -1228,6 +1264,84 @@
           };
         }
 
+        function resetBundleAllowanceUI() {
+          const actionsWrap = document.getElementById("bundle-allowance-actions");
+          const summary = document.getElementById("bundle-allowance-summary");
+          const btn150 = document.getElementById("btn-book-150");
+          const btn90 = document.getElementById("btn-book-90");
+          const fallbackLink = document.getElementById("intro-bundle-fallback-link");
+
+          if (actionsWrap) actionsWrap.hidden = true;
+          if (summary) summary.textContent = "";
+          if (btn150) btn150.hidden = true;
+          if (btn90) btn90.hidden = true;
+          if (fallbackLink) fallbackLink.hidden = false;
+        }
+
+        async function renderBundleAllowance(email) {
+          const actionsWrap = document.getElementById("bundle-allowance-actions");
+          const summary = document.getElementById("bundle-allowance-summary");
+          const btn150 = document.getElementById("btn-book-150");
+          const btn90 = document.getElementById("btn-book-90");
+          const fallbackLink = document.getElementById("intro-bundle-fallback-link");
+
+          const cleanEmail = (email || "").toLowerCase().trim();
+          if (!cleanEmail || !actionsWrap || !summary || !btn150 || !btn90) {
+            resetBundleAllowanceUI();
+            return;
+          }
+
+          const sb = await getSupabase();
+          if (!sb) {
+            resetBundleAllowanceUI();
+            return;
+          }
+
+          try {
+            const { data, error } = await sb.rpc("get_bundle_allowance", {
+              p_email: cleanEmail,
+              p_bundle_150_ids: BUNDLE_150_IDS,
+              p_bundle_90_ids: BUNDLE_90_IDS
+            });
+
+            if (error || !data) {
+              console.warn("Bundle allowance RPC fallback:", error?.message);
+              resetBundleAllowanceUI();
+              return;
+            }
+
+            const cycle = Number(data.bundle_cycle ?? 1);
+            const rem150 = Math.max(0, Number(data.remaining_150 ?? 0));
+            const rem90 = Math.max(0, Number(data.remaining_90 ?? 0));
+
+            actionsWrap.hidden = false;
+            if (fallbackLink) fallbackLink.hidden = true;
+
+            btn150.hidden = rem150 <= 0;
+            btn90.hidden = rem90 <= 0;
+            btn150.textContent = `Book 150-min Session (${rem150} left)`;
+            btn90.textContent = `Book 90-min Session (${rem90} left)`;
+
+            if (rem150 === 0 && rem90 === 0) {
+              summary.textContent = `Cycle ${cycle} is complete. Contact Nelly to start a new bundle.`;
+            } else {
+              summary.textContent = `Cycle ${cycle}: ${rem150}\u00d7 150m and ${rem90}\u00d7 90m remaining.`;
+            }
+
+            btn150.onclick = () => {
+              window.mountCalInline?.(BUNDLE_LINKS[150], cleanEmail);
+              document.getElementById("my-cal-inline")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            };
+            btn90.onclick = () => {
+              window.mountCalInline?.(BUNDLE_LINKS[90], cleanEmail);
+              document.getElementById("my-cal-inline")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            };
+          } catch (err) {
+            console.warn("Bundle allowance render error:", err);
+            resetBundleAllowanceUI();
+          }
+        }
+
         async function hasCompletedDiscovery(email) {
           const sb = await getSupabase();
           const cleanEmail = (email || "").toLowerCase().trim();
@@ -1423,6 +1537,7 @@
             if (loyaltyBanner) loyaltyBanner.innerHTML = "";
             const bundleBanner = document.getElementById("bundle-progress-banner");
             if (bundleBanner) bundleBanner.innerHTML = "";
+            resetBundleAllowanceUI();
             renderBookingsList([], false);
             return;
           }
@@ -1504,6 +1619,9 @@
             renderBundleProgress(cleanEmail).catch((err) => {
               console.error("Bundle progress render error:", err);
               return false;
+            }),
+            renderBundleAllowance(cleanEmail).catch((err) => {
+              console.error("Bundle allowance render error:", err);
             })
           ]);
           renderBookingsList(listToRender, Boolean(hasLoyaltyBanner || hasBundleBanner));
@@ -2208,6 +2326,7 @@
           if (loyaltyBanner) loyaltyBanner.innerHTML = "";
           const bundleBanner = document.getElementById("bundle-progress-banner");
           if (bundleBanner) bundleBanner.innerHTML = "";
+          resetBundleAllowanceUI();
           renderBookingsList([], false);
         });
 
