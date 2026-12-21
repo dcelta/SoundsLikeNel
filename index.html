@@ -580,6 +580,32 @@
                       </div>
                     </div>
 
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+                      <div>
+                        <label for="nelly-announcement-image-url" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                          Image URL (optional, https://)
+                        </label>
+                        <input
+                          type="url"
+                          id="nelly-announcement-image-url"
+                          placeholder="https://soundslikenel.com/assets/images/NelPortrait.jpg"
+                          style="width: 100%; box-sizing: border-box;"
+                        />
+                      </div>
+
+                      <div>
+                        <label for="nelly-announcement-image-alt" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
+                          Image caption / alt text (optional)
+                        </label>
+                        <input
+                          type="text"
+                          id="nelly-announcement-image-alt"
+                          placeholder="North London sound bath setup"
+                          style="width: 100%; box-sizing: border-box;"
+                        />
+                      </div>
+                    </div>
+
                     <div>
                       <label for="nelly-announcement-test-email" style="display: block; font-weight: 600; margin-bottom: 0.25rem;">
                         Test recipient email (optional &mdash; sends only to this address when filled)
@@ -2314,12 +2340,16 @@
           const messageEl = document.getElementById("nelly-announcement-message");
           const urlEl = document.getElementById("nelly-announcement-url");
           const ctaEl = document.getElementById("nelly-announcement-cta");
+          const imageUrlEl = document.getElementById("nelly-announcement-image-url");
+          const imageAltEl = document.getElementById("nelly-announcement-image-alt");
           const testEmailEl = document.getElementById("nelly-announcement-test-email");
           const submitBtn = document.getElementById("nelly-announcement-submit-btn");
           const subject = (subjectEl?.value || "").trim();
           const message = (messageEl?.value || "").trim();
           const bookingUrl = (urlEl?.value || "").trim();
           const ctaLabel = (ctaEl?.value || "").trim() || "See dates & book";
+          const imageUrl = (imageUrlEl?.value || "").trim();
+          const imageAlt = (imageAltEl?.value || "").trim();
           const testEmail = (testEmailEl?.value || "").trim().toLowerCase();
           if (!subject || !message) {
             setAnnouncementStatus("Please fill in both a subject line and a message.");
@@ -2335,7 +2365,7 @@
           setAnnouncementStatus(testEmail ? `Sending test announcement to ${testEmail}...` : "Sending announcement to active subscribers...");
           try {
             const result = await callSendAnnouncement(
-              { action: "send", subject, message, bookingUrl, ctaLabel, testEmail },
+              { action: "send", subject, message, imageUrl, imageAlt, bookingUrl, ctaLabel, testEmail },
               passcode
             );
             const sent = result.sent ?? 0;
@@ -2353,6 +2383,8 @@
               if (messageEl) messageEl.value = "";
               if (urlEl) urlEl.value = "";
               if (ctaEl) ctaEl.value = "";
+              if (imageUrlEl) imageUrlEl.value = "";
+              if (imageAltEl) imageAltEl.value = "";
               await refreshSubscriberCount(passcode);
             }
           } catch (err) {
