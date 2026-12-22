@@ -99,9 +99,11 @@
           </div>
 
           <div class="card highlight-card">
-            <div class="photo-frame">
+            <div class="photo-frame" data-rotating-photos>
               <img
+                id="nel-rotating-photo"
                 src="assets/images/NelPortrait.jpg"
+                data-photos='["assets/images/NelPortrait.jpg","assets/images/GN_21028.jpg","assets/images/GN_20980.jpg","assets/images/7f71be4c-4fea-473f-8bbd-eaae8f8dfdbd.JPG"]'
                 alt="Nel, sound therapist and yoga teacher in London"
                 onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
               />
@@ -810,6 +812,52 @@
     </footer>
 
     <script type="module" src="js/app.js"></script>
+<script>
+      (function () {
+        const img = document.getElementById("nel-rotating-photo");
+        if (!img) return;
+        let photos = [];
+        try {
+          photos = JSON.parse(img.getAttribute("data-photos") || "[]");
+        } catch (e) {
+          photos = [];
+        }
+        if (photos.length <= 1) return;
+
+        const storageKey = "sln_portrait_idx";
+        let prevIdx = -1;
+        try {
+          const raw = window.sessionStorage.getItem(storageKey);
+          if (raw !== null) prevIdx = parseInt(raw, 10);
+        } catch (e) {
+          prevIdx = -1;
+        }
+
+        const nextIdx = Number.isFinite(prevIdx) && prevIdx >= 0
+          ? (prevIdx + 1) % photos.length
+          : 0;
+
+        try {
+          window.sessionStorage.setItem(storageKey, String(nextIdx));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+
+        const chosenSrc = photos[nextIdx];
+        if (!chosenSrc || img.getAttribute("src") === chosenSrc) return;
+
+        const preloader = new Image();
+        preloader.onload = () => {
+          img.style.display = "";
+          const placeholder = img.nextElementSibling;
+          if (placeholder && placeholder.classList.contains("photo-placeholder")) {
+            placeholder.style.display = "none";
+          }
+          img.src = chosenSrc;
+        };
+        preloader.src = chosenSrc;
+      })();
+    </script>
 
     
 
