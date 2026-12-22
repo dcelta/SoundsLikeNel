@@ -8,6 +8,12 @@ export function initCategoryModal() {
   const menuToggleBtn = document.getElementById("sln-menu-toggle-btn");
   const pulldownNav = document.getElementById("sln-pulldown-nav");
   const topMenuWrap = document.getElementById("sln-top-menu-wrap");
+  const gatedWrapper = document.getElementById("sln-gated-sections");
+
+  // Always start with gated sections hidden on initial load
+  if (gatedWrapper) {
+    gatedWrapper.hidden = true;
+  }
 
   function setPulldownOpen(isOpen) {
     if (!menuToggleBtn || !pulldownNav) return;
@@ -155,7 +161,6 @@ export function initCategoryModal() {
     const targetSection = document.getElementById(cleanSlug);
     if (!targetSection) return;
 
-    const gatedWrapper = document.getElementById("sln-gated-sections");
     if (gatedWrapper && gatedWrapper.contains(targetSection)) {
       gatedWrapper.hidden = false;
     }
@@ -215,6 +220,9 @@ export function initCategoryModal() {
       backdrop.hidden = true;
       restoreParkedNodes();
       modalShell.innerHTML = "";
+      if (gatedWrapper) {
+        gatedWrapper.hidden = true;
+      }
       if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
         lastFocusedEl.focus();
       }
@@ -274,6 +282,15 @@ export function initCategoryModal() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !modal.hidden) closeCategoryModal();
   });
+
+  // Handle direct hash navigation on initial load
+  const initialHash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+  const gatedSlugs = new Set(["approach", "offerings", "schedule", "faq"]);
+  if (gatedSlugs.has(initialHash)) {
+    openCategoryModal(initialHash);
+  } else if (initialHash === "instructor" || initialHash === "nelly") {
+    openCategoryModal("schedule", "Schedule & Booking");
+  }
 
   window.openCategoryModal = openCategoryModal;
   window.closeCategoryModal = closeCategoryModal;
