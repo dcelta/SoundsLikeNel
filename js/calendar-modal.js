@@ -1,0 +1,166 @@
+let activeCalendarBooking = null;
+
+export function formatSessionDate(isoString) {
+  if (!isoString) return "Scheduled session";
+  const dt = new Date(isoString);
+  if (Number.isNaN(dt.getTime())) return isoString;
+  return dt.toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
+
+function resolveEndTime(booking) {
+  if (booking.endTime) {
+    const endDt = new Date(booking.endTime);
+    if (!Number.isNaN(endDt.getTime())) return endDt;
+  }
+  const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
+  const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+  const isDiscovery = /15\s*min|discovery|chat/i.test(booking.title || "");
+  const minutes = isDiscovery ? 15 : 90;
+  return new Date(safeStart.getTime() + minutes * 60000);
+}
+
+function formatUtcCompact(dateObj) {
+  return dateObj.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function escapeIcsText(str = "") {
+  return String(str)
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+function buildCalendarDescription(booking) {
+  const lines = [
+    "Booked via Sounds Like Nel (North London). Full address and session details are in your confirmation email.",
+  ];
+
+  const rescheduleUrl =
+    booking?.rescheduleUrl ||
+    booking?.reschedule_url ||
+    booking?.urls?.reschedule ||
+    (booking?.uid ? `https://app.cal.com/reschedule/${encodeURIComponent(booking.uid)}` : "");
+
+  const cancelUrl =
+    booking?.cancelUrl ||
+    booking?.cancel_url ||
+    booking?.urls?.cancel ||
+    (booking?.uid ? `https://app.cal.com/cancel/${encodeURIComponent(booking.uid)}` : "");
+
+  if (rescheduleUrl) lines.push(`Reschedule: ${rescheduleUrl}`);
+  if (cancelUrl) lines.push(`Cancel: ${cancelUrl}`);
+  return lines.join("\n");
+}
+
+function buildGoogleCalendarUrl(booking, startDt, endDt) {
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: booking.title || "Sounds Like Nel Session",
+    dates: `${formatUtcCompact(startDt)}/${formatUtcCompact(endDt)}`,
+    details: buildCalendarDescription(booking),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function buildOutlookCalendarUrl(booking, startDt, endDt) {
+  const params = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: booking.title || "Sounds Like Nel Session",
+    startdt: startDt.toISOString(),
+    enddt: endDt.toISOString(),
+    body: buildCalendarDescription(booking),
+  });
+  return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
+}
+
+function downloadIcsFile(booking, startDt, endDt) {
+  const uid = `${booking.uid || Date.now()}@soundslikenel.com`;
+  const icsContent = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Sounds Like Nel//Booking//EN",
+    "BEGIN:VEVENT",
+    `UID:${escapeIcsText(uid)}`,
+    `DTSTAMP:${formatUtcCompact(new Date())}`,
+    `DTSTART:${formatUtcCompact(startDt)}`,
+    `DTEND:${formatUtcCompact(endDt)}`,
+    `SUMMARY:${escapeIcsText(booking.title || "Sounds Like Nel Session")}`,
+    `DESCRIPTION:${escapeIcsText(buildCalendarDescription(booking))}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "sounds-like-nel-session.ics";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function openAddToCalendarModal(booking) {
+  if (!booking || (booking.status || "").toUpperCase() === "CANCELLED") return;
+  const modal = document.getElementById("add-to-calendar-modal");
+  const subtitle = document.getElementById("sln-cal-modal-subtitle");
+  const googleLink = document.getElementById("sln-cal-google-link");
+  const outlookLink = document.getElementById("sln-cal-outlook-link");
+  if (!modal || !googleLink || !outlookLink) return;
+
+  activeCalendarBooking = booking;
+  const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
+  const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+  const endDt = resolveEndTime({ ...booking, startTime: safeStart.toISOString() });
+
+  if (subtitle) {
+    subtitle.textContent = `${booking.title || "Session"} · ${formatSessionDate(safeStart.toISOString())}`;
+  }
+  googleLink.href = buildGoogleCalendarUrl(booking, safeStart, endDt);
+  outlookLink.href = buildOutlookCalendarUrl(booking, safeStart, endDt);
+  modal.hidden = false;
+}
+
+export function closeAddToCalendarModal() {
+  const modal = document.getElementById("add-to-calendar-modal");
+  if (modal) modal.hidden = true;
+  activeCalendarBooking = null;
+}
+
+export function initCalendarModal() {
+  document.addEventListener("click", (e) => {
+    const closeBtn = e.target.closest("#sln-cal-modal-close");
+    if (closeBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAddToCalendarModal();
+      return;
+    }
+    if (e.target && e.target.id === "add-to-calendar-modal") {
+      closeAddToCalendarModal();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeAddToCalendarModal();
+  });
+
+  document.getElementById("sln-cal-apple-btn")?.addEventListener("click", () => {
+    if (!activeCalendarBooking) return;
+    const startDt = activeCalendarBooking.startTime ? new Date(activeCalendarBooking.startTime) : new Date();
+    const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
+    const endDt = resolveEndTime({ ...activeCalendarBooking, startTime: safeStart.toISOString() });
+    downloadIcsFile(activeCalendarBooking, safeStart, endDt);
+  });
+}
