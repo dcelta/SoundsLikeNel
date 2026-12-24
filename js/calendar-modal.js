@@ -1,5 +1,12 @@
 let activeCalendarBooking = null;
 
+const BLOCKED_CALENDAR_STATUSES = new Set([
+  "CANCELLED",
+  "PENDING",
+  "AWAITING_HOST_APPROVAL",
+  "UNCONFIRMED",
+]);
+
 export function formatSessionDate(isoString) {
   if (!isoString) return "Scheduled session";
   const dt = new Date(isoString);
@@ -112,7 +119,10 @@ function downloadIcsFile(booking, startDt, endDt) {
 }
 
 export function openAddToCalendarModal(booking) {
-  if (!booking || (booking.status || "").toUpperCase() === "CANCELLED") return;
+  if (!booking) return;
+  const normalizedStatus = String(booking.status || "").trim().toUpperCase();
+  if (BLOCKED_CALENDAR_STATUSES.has(normalizedStatus)) return;
+
   const modal = document.getElementById("add-to-calendar-modal");
   const subtitle = document.getElementById("sln-cal-modal-subtitle");
   const googleLink = document.getElementById("sln-cal-google-link");
@@ -153,7 +163,7 @@ export function initCalendarModal() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeAddToCalendarModal();
+    if (e.key === "Escape" && activeCalendarBooking) closeAddToCalendarModal();
   });
 
   document.getElementById("sln-cal-apple-btn")?.addEventListener("click", () => {

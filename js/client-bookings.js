@@ -13,6 +13,17 @@ import { formatSessionDate, openAddToCalendarModal } from "./calendar-modal.js";
 
 let cachedBundlePrice = null;
 
+function normalizeBookingStatus(rawStatus) {
+  const upper = String(rawStatus || "").trim().toUpperCase();
+  if (!upper) return "PENDING";
+  return upper;
+}
+
+function isConfirmedBookingStatus(rawStatus) {
+  const upper = normalizeBookingStatus(rawStatus);
+  return upper === "ACCEPTED" || upper === "CONFIRMED";
+}
+
 export function getCachedBundlePrice() {
   return cachedBundlePrice;
 }
@@ -121,7 +132,7 @@ export function renderBookingsList(items, hasBanner = false) {
   if (!panel || !listEl) return;
 
   const bookings = (items || []).filter(
-    (b) => (b.status || "").toUpperCase() !== "CANCELLED"
+    (b) => normalizeBookingStatus(b.status) !== "CANCELLED"
   );
 
   if (bookings.length === 0 && !hasBanner) {
@@ -133,31 +144,40 @@ export function renderBookingsList(items, hasBanner = false) {
   panel.hidden = false;
   panel.removeAttribute("hidden");
   listEl.innerHTML = bookings
-    .map(
-      (b, idx) => `
+    .map((b, idx) => {
+      const confirmed = isConfirmedBookingStatus(b.status);
+      const badgeText = confirmed ? "Confirmed" : "Pending confirmation";
+      const calActionHtml = confirmed
+        ? `<button
+              type="button"
+              class="btn-link"
+              data-open-cal-idx="${idx}"
+              style="margin-top: 0.35rem; padding: 0;"
+            >Add to calendar</button>`
+        : `<div class="saved-booking-meta" style="margin-top: 0.35rem;">Calendar invite sent by email after confirmation</div>`;
+
+      return `
         <div class="saved-booking-card">
           <div>
             <strong>${b.title}</strong>
             <div class="saved-booking-meta">${formatSessionDate(b.startTime)}</div>
             ${b.attendeeEmail ? `<div class="saved-booking-meta">Booked for: ${b.attendeeEmail}</div>` : ""}
-            <button
-              type="button"
-              class="btn-link"
-              data-open-cal-idx="${idx}"
-              style="margin-top: 0.35rem; padding: 0;"
-            >Add to calendar</button>
+            ${calActionHtml}
           </div>
-          <span class="booking-badge">${b.status || "Confirmed"}</span>
+          <span class="booking-badge">${badgeText}</span>
         </div>
-      `
-    )
+      `;
+    })
     .join("");
 
   listEl.onclick = (e) => {
     const btn = e.target.closest("[data-open-cal-idx]");
     if (!btn) return;
     const idx = Number(btn.getAttribute("data-open-cal-idx"));
-    if (bookings[idx]) openAddToCalendarModal(bookings[idx]);
+    const booking = bookings[idx];
+    if (booking && isConfirmedBookingStatus(booking.status)) {
+      openAddToCalendarModal(booking);
+    }
   };
 }
 
@@ -472,7 +492,7 @@ export async function syncFromSupabase(overrideEmail = "") {
             startTime: row.start_time,
             endTime: row.end_time || "",
             attendeeEmail: row.attendee_email,
-            status: row.status,
+            status: normalizeBookingStatus(row.status),
             rescheduleUrl: prev?.rescheduleUrl || "",
             cancelUrl: prev?.cancelUrl || "",
           };
@@ -484,7 +504,7 @@ export async function syncFromSupabase(overrideEmail = "") {
           if (!item?.uid) return false;
           if ((item.attendeeEmail || "").toLowerCase() !== cleanEmail) return false;
           if (serverUids.has(item.uid)) return false;
-          if ((item.status || "").toUpperCase() === "CANCELLED") return false;
+          if (normalizeBookingStatus(item.status) === "CANCELLED") return false;
           const savedAtMs = Number(item.savedAt || 0);
           return savedAtMs > 0 && nowMs - savedAtMs <= PENDING_LOCAL_TTL_MS;
         });
@@ -564,13 +584,14 @@ export function initClientBookings() {
       const confirmBanner = document.getElementById("booking-confirmation-banner");
       if (confirmBanner) confirmBanner.hidden = false;
 
+      const rawStatus = booking.status || payload.status || "PENDING";
       const entry = {
         uid: booking.uid || String(Date.now()),
         title: booking.title || eventType.title || "Sound Therapy Session",
         startTime: booking.startTime || booking.start || "",
         endTime: booking.endTime || booking.end || "",
         attendeeEmail,
-        status: booking.status || "ACCEPTED",
+        status: normalizeBookingStatus(rawStatus),
         rescheduleUrl: booking.rescheduleUrl || payload.rescheduleUrl || booking.urls?.reschedule || "",
         cancelUrl: booking.cancelUrl || payload.cancelUrl || booking.urls?.cancel || "",
         savedAt: Date.now(),
@@ -584,7 +605,7 @@ export function initClientBookings() {
       }
 
       renderBookingsList(existing);
-      openAddToCalendarModal(entry);
+      // Option B: do not pop the Add to calendar modal automatically; calendar links are sent by email after confirmation.
       setTimeout(() => syncFromSupabase(), 1500);
     },
   });
