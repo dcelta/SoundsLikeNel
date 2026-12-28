@@ -10,15 +10,20 @@ const BLOCKED_CALENDAR_STATUSES = new Set([
 function isScheduleViewActive() {
   const onScheduleHash = window.location.hash === "#schedule";
   const scheduleEl = document.getElementById("schedule");
+  const expandedSchedule = document
+    .getElementById("my-bookings-list")
+    ?.closest(".sln-expanded-section-view");
 
+  if (expandedSchedule) return true;
   if (!scheduleEl) return onScheduleHash;
 
   const style = window.getComputedStyle(scheduleEl);
+  const rect = scheduleEl.getBoundingClientRect();
   const isVisible =
     !scheduleEl.hidden &&
     style.display !== "none" &&
     style.visibility !== "hidden" &&
-    scheduleEl.getBoundingClientRect().height > 0;
+    rect.height > 0;
 
   return onScheduleHash && isVisible;
 }
@@ -177,6 +182,13 @@ export function initCalendarModal() {
     }
     if (e.target && e.target.id === "add-to-calendar-modal") {
       closeAddToCalendarModal();
+      return;
+    }
+    if (
+      activeCalendarBooking &&
+      e.target.closest("[data-close-modal], .sln-full-modal-close, .sln-modal-backdrop")
+    ) {
+      closeAddToCalendarModal();
     }
   });
 
@@ -185,7 +197,13 @@ export function initCalendarModal() {
   });
 
   window.addEventListener("hashchange", () => {
-    if (activeCalendarBooking && !isScheduleViewActive()) {
+    if (activeCalendarBooking && window.location.hash !== "#schedule") {
+      closeAddToCalendarModal();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && activeCalendarBooking) {
       closeAddToCalendarModal();
     }
   });
