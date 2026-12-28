@@ -7,6 +7,22 @@ const BLOCKED_CALENDAR_STATUSES = new Set([
   "UNCONFIRMED",
 ]);
 
+function isScheduleViewActive() {
+  const onScheduleHash = window.location.hash === "#schedule";
+  const scheduleEl = document.getElementById("schedule");
+
+  if (!scheduleEl) return onScheduleHash;
+
+  const style = window.getComputedStyle(scheduleEl);
+  const isVisible =
+    !scheduleEl.hidden &&
+    style.display !== "none" &&
+    style.visibility !== "hidden" &&
+    scheduleEl.getBoundingClientRect().height > 0;
+
+  return onScheduleHash && isVisible;
+}
+
 export function formatSessionDate(isoString) {
   if (!isoString) return "Scheduled session";
   const dt = new Date(isoString);
@@ -120,6 +136,8 @@ function downloadIcsFile(booking, startDt, endDt) {
 
 export function openAddToCalendarModal(booking) {
   if (!booking) return;
+  if (!isScheduleViewActive()) return;
+
   const normalizedStatus = String(booking.status || "").trim().toUpperCase();
   if (BLOCKED_CALENDAR_STATUSES.has(normalizedStatus)) return;
 
@@ -164,6 +182,12 @@ export function initCalendarModal() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && activeCalendarBooking) closeAddToCalendarModal();
+  });
+
+  window.addEventListener("hashchange", () => {
+    if (activeCalendarBooking && !isScheduleViewActive()) {
+      closeAddToCalendarModal();
+    }
   });
 
   document.getElementById("sln-cal-apple-btn")?.addEventListener("click", () => {
