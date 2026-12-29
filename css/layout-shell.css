@@ -6,6 +6,25 @@
 .sln-modal-backdrop {
   z-index: 10020 !important;
 }
+.sln-cal-modal-backdrop[hidden] {
+  display: none !important;
+}
+.sln-cal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 9999;
+}
+.sln-cal-modal-backdrop--docked {
+  position: absolute;
+  inset: 0;
+  z-index: 10040;
+}
+
 .sln-full-modal {
   z-index: 10030 !important;
   top: var(--sln-header-h, 72px) !important;
