@@ -1,4 +1,6 @@
 let activeCalendarBooking = null;
+let originalModalParent = null;
+let originalModalNextSibling = null;
 
 const BLOCKED_CALENDAR_STATUSES = new Set([
   "CANCELLED",
@@ -7,25 +9,71 @@ const BLOCKED_CALENDAR_STATUSES = new Set([
   "UNCONFIRMED",
 ]);
 
-function isScheduleViewActive() {
-  const onScheduleHash = window.location.hash === "#schedule";
-  const scheduleEl = document.getElementById("schedule");
-  const expandedSchedule = document
-    .getElementById("my-bookings-list")
-    ?.closest(".sln-expanded-section-view");
-
-  if (expandedSchedule) return true;
-  if (!scheduleEl) return onScheduleHash;
-
-  const style = window.getComputedStyle(scheduleEl);
-  const rect = scheduleEl.getBoundingClientRect();
-  const isVisible =
-    !scheduleEl.hidden &&
+function isElementVisible(el) {
+  if (!el) return false;
+  if (el.hidden || el.closest("[hidden]")) return false;
+  const style = window.getComputedStyle(el);
+  const rect = el.getBoundingClientRect();
+  return (
     style.display !== "none" &&
     style.visibility !== "hidden" &&
-    rect.height > 0;
+    rect.height > 0 &&
+    rect.width > 0
+  );
+}
 
-  return onScheduleHash && isVisible;
+function getScheduleDrawerHost() {
+  const bookingsList = document.getElementById("my-bookings-list");
+  if (!bookingsList) return null;
+
+  const drawer =
+    bookingsList.closest(".sln-expanded-section-view") ||
+    bookingsList.closest(".sln-full-modal") ||
+    bookingsList.closest("[role='dialog']");
+
+  return drawer && isElementVisible(drawer) ? drawer : null;
+}
+
+function isScheduleViewActive() {
+  if (getScheduleDrawerHost()) return true;
+
+  const onScheduleHash = window.location.hash === "#schedule";
+  const scheduleEl = document.getElementById("schedule");
+  if (!scheduleEl) return onScheduleHash;
+
+  return onScheduleHash && isElementVisible(scheduleEl);
+}
+
+function dockModalToDrawer(modal) {
+  const host = getScheduleDrawerHost();
+  if (!host || modal.parentElement === host) return;
+
+  if (!originalModalParent) {
+    originalModalParent = modal.parentElement || document.body;
+    originalModalNextSibling = modal.nextSibling;
+  }
+
+  host.appendChild(modal);
+  modal.classList.add("sln-cal-modal-backdrop--docked");
+}
+
+function restoreModalFromDrawer(modal) {
+  modal.classList.remove("sln-cal-modal-backdrop--docked");
+
+  const targetParent = originalModalParent || document.body;
+  if (modal.parentElement !== targetParent) {
+    if (
+      originalModalNextSibling &&
+      originalModalNextSibling.parentNode === targetParent
+    ) {
+      targetParent.insertBefore(modal, originalModalNextSibling);
+    } else {
+      targetParent.appendChild(modal);
+    }
+  }
+
+  originalModalParent = null;
+  originalModalNextSibling = null;
 }
 
 export function formatSessionDate(isoString) {
@@ -152,6 +200,8 @@ export function openAddToCalendarModal(booking) {
   const outlookLink = document.getElementById("sln-cal-outlook-link");
   if (!modal || !googleLink || !outlookLink) return;
 
+  dockModalToDrawer(modal);
+
   activeCalendarBooking = booking;
   const startDt = booking.startTime ? new Date(booking.startTime) : new Date();
   const safeStart = Number.isNaN(startDt.getTime()) ? new Date() : startDt;
@@ -167,7 +217,17 @@ export function openAddToCalendarModal(booking) {
 
 export function closeAddToCalendarModal() {
   const modal = document.getElementById("add-to-calendar-modal");
-  if (modal) modal.hidden = true;
+  const subtitle = document.getElementById("sln-cal-modal-subtitle");
+  const googleLink = document.getElementById("sln-cal-google-link");
+  const outlookLink = document.getElementById("sln-cal-outlook-link");
+
+  if (modal) {
+    modal.hidden = true;
+    restoreModalFromDrawer(modal);
+  }
+  if (subtitle) subtitle.textContent = "";
+  if (googleLink) googleLink.removeAttribute("href");
+  if (outlookLink) outlookLink.removeAttribute("href");
   activeCalendarBooking = null;
 }
 

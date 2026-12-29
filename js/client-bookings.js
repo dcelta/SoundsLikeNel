@@ -24,6 +24,19 @@ function isConfirmedBookingStatus(rawStatus) {
   return upper === "ACCEPTED" || upper === "CONFIRMED";
 }
 
+function isScheduleSectionActiveForClick() {
+  const scheduleEl = document.getElementById("schedule");
+  if (!scheduleEl) return window.location.hash === "#schedule";
+  const style = window.getComputedStyle(scheduleEl);
+  const rect = scheduleEl.getBoundingClientRect();
+  return (
+    !scheduleEl.hidden &&
+    style.display !== "none" &&
+    style.visibility !== "hidden" &&
+    rect.height > 0
+  );
+}
+
 export function getCachedBundlePrice() {
   return cachedBundlePrice;
 }
@@ -172,10 +185,14 @@ export function renderBookingsList(items, hasBanner = false) {
 
   listEl.onclick = (e) => {
     const btn = e.target.closest("[data-open-cal-idx]");
-    if (!btn) return;
+    if (!btn || !e.isTrusted) return;
+    if (!isScheduleSectionActiveForClick()) return;
     const idx = Number(btn.getAttribute("data-open-cal-idx"));
     const booking = bookings[idx];
     if (booking && isConfirmedBookingStatus(booking.status)) {
+      if (window.location.hash !== "#schedule") {
+        window.history.replaceState(null, "", "#schedule");
+      }
       openAddToCalendarModal(booking);
     }
   };
