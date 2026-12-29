@@ -260,7 +260,7 @@
               </div>
             </div>
 
-	    <div id="booking-confirmation-banner" class="discovery-gate-banner discovery-gate-banner--unlocked" hidden style="margin-bottom: 1rem;">
+            <div id="booking-confirmation-banner" class="discovery-gate-banner discovery-gate-banner--unlocked" hidden style="margin-bottom: 1rem;">
               <div>
                 <div class="discovery-gate-status">Request Received</div>
                 <strong>Booking request submitted</strong>
@@ -312,7 +312,15 @@
                 + Book Another Session
               </button>
             </div>
-
+	    <aside class="sln-cancellation-notice" aria-label="Cancellation and rescheduling policy">
+              <p>
+                If you need to cancel or reschedule your booking, please use the link in your confirmation email or calendar invite.
+                <strong class="sln-policy-emphasis">Please provide at least 48 hours&rsquo; notice for cancellations to avoid a 50% cancellation fee.</strong>
+                Feel free to
+                <a href="mailto:nelly@soundslikenel.com?subject=Booking%20enquiry">email me</a>
+                if you have any questions.
+              </p>
+            </aside>
             <div class="card" style="margin-bottom: 1rem;">
               <form id="client-lookup-form" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
                 <label for="client-lookup-email" style="font-weight: 600;">Already booked? View your sessions:</label>
@@ -686,7 +694,7 @@
                 <strong>Where are the sessions?</strong> In North London. You&rsquo;ll get the full address in your confirmation email.
               </li>
               <li>
-                <strong>What if I need to cancel?</strong> You can change or cancel for free up to 24 hours before, using the link in your confirmation email.
+                <strong>What if I need to cancel?</strong> You can change or cancel using the link in your confirmation email or calendar invite. Please give at least 48 hours&rsquo; notice for cancellations to avoid a 50% cancellation fee.
               </li>
               <li>
                 <strong>After your session:</strong> Take your time getting up, drink some water, and try not to rush straight back to your phone. Many people find they sleep really well that night.
@@ -812,7 +820,7 @@
     </footer>
 
     <script type="module" src="js/app.js"></script>
-<script>
+    <script>
       (function () {
         const img = document.getElementById("nel-rotating-photo");
         if (!img) return;
@@ -858,8 +866,6 @@
         preloader.src = chosenSrc;
       })();
     </script>
-
-    
 
     <!-- Full-height / full-screen category modal -->
     <div id="category-modal-backdrop" class="sln-modal-backdrop" hidden></div>
@@ -940,7 +946,5 @@
         </div>
       </div>
     </div>
-
-    
   </body>
 </html>

@@ -100,15 +100,24 @@ export function initCategoryModal() {
       const introBundleOffer = sectionEl.querySelector("#intro-bundle-offer");
       const calInline = sectionEl.querySelector("#my-cal-inline");
       const calActions = sectionEl.querySelector(".cal-actions");
+      const cancellationNotice = sectionEl.querySelector(".sln-cancellation-notice");
       const lookupForm = sectionEl.querySelector("#client-lookup-form")?.closest(".card");
       const bookingsPanel = sectionEl.querySelector("#my-bookings-panel");
       const instructorPanel = sectionEl.querySelector("#nelly-instructor-panel");
 
-      [intro, gateBanner, confirmBanner, introBundleOffer, calInline, calActions, lookupForm, bookingsPanel].forEach(
-        (el, idx) => {
-          if (el) view.appendChild(createStaticBlock(el, `sched-${idx}`));
-        }
-      );
+      [
+        intro,
+        gateBanner,
+        confirmBanner,
+        introBundleOffer,
+        calInline,
+        calActions,
+        cancellationNotice,
+        lookupForm,
+        bookingsPanel,
+      ].forEach((el, idx) => {
+        if (el) view.appendChild(createStaticBlock(el, `sched-${idx}`));
+      });
 
       if (instructorPanel) {
         const isInstructorHash = ["#instructor", "#nelly"].includes(
