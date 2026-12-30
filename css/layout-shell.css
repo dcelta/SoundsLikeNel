@@ -255,8 +255,33 @@
   text-decoration: none;
   box-sizing: border-box;
 }
-.testimonials-grid {
+/* Fluid responsive card grids: browser decides how many columns fit per row */
+.sln-card-grid,
+.testimonials-grid,
+#offerings-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+  gap: clamp(0.9rem, 2.5vw, 1.35rem) !important;
   align-items: stretch;
+}
+.sln-card-grid > *,
+.testimonials-grid .card,
+#offerings-grid > * {
+  min-width: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 640px) {
+  .sln-card-grid,
+  .testimonials-grid,
+  #offerings-grid,
+  .sln-expanded-section-view .grid-2,
+  .sln-expanded-section-view .grid-3,
+  .sln-expanded-section-view .grid-4,
+  #approach .grid-2,
+  #approach .grid-3{
+      grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 .testimonials-grid .card {
   display: flex;
@@ -283,14 +308,6 @@
   margin-top: 0.65rem !important;
   padding-top: 0.5rem;
   border-top: 1px solid rgba(100, 137, 137, 0.16);
-}
-#offerings-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-@media (max-width: 720px) {
-  #offerings-grid {
-    grid-template-columns: 1fr;
-  }
 }
 .site-footer .footer-brand-row {
   display: flex !important;
