@@ -11,7 +11,7 @@
     <link rel="icon" href="assets/images/SLN_Icon_Aqua_RGB.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="assets/images/SLN_Icon_Aqua_RGB.png" />
   </head>
-  <body>
+  <body id="top">
     <header class="site-header">
       <div class="container nav-container">
         <a href="#" class="logo" aria-label="Sounds Like Nel">
@@ -82,7 +82,7 @@
               In 2023 my mum passed away, and for a while I felt completely lost. I stopped practising, and the things that used to ground me felt out of reach.
             </p>
             <p style="margin-bottom: 0.9rem;">
-              In 2025 I set myself a challenge and travelled to Italy for a yoga teacher training. It pulled me out of the bubble I&rsquo;d been living in during my grief, and I slowly started to feel inspired again. The following year I found a sound therapy course with the British Academy of Sound Therapy (BAST), and in November 2026 I qualified as a sound therapist.
+              In 2024 I set myself a challenge and travelled to Italy for a yoga teacher training. It pulled me out of the bubble I&rsquo;d been living in during my grief, and I slowly started to feel inspired again. The following year I found a sound therapy course with the British Academy of Sound Therapy (BAST), and in November 2026 I qualified as a sound therapist.
             </p>
             <p style="margin-bottom: 1.25rem;">
               Movement and sound has been helping me through my grief, and now I&rsquo;d love to share them with you. Whether you&rsquo;re finding your way through a loss, or you simply need to switch off from busy London life for an hour, you&rsquo;re welcome here.
@@ -108,7 +108,7 @@
                 onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
               />
               <div class="photo-placeholder" style="display:none;">
-                <span>Photo slot 2: <code>assets/images/NelPortrait.jpg</code></span>
+                <span>Photo slot: <code>assets/images/NelPortrait.jpg</code></span>
               </div>
             </div>
             <p class="slot-meta" style="margin-top: 0.6rem; font-weight: 600;">
@@ -124,15 +124,14 @@
       <!-- Gated sections: accessible via the top pull-down banner/menu or #schedule links -->
       <div id="sln-gated-sections" class="sln-gated-sections" hidden>
         <!-- 3. What happens in a 1-to-1 session & Instruments -->
-        <section id="approach" class="section section-alt">
-          <div class="container grid-2">
-            <div>
-              <h2>What happens in a 1-to-1 session</h2>
+        <section id="approach" class="section section-alt" data-modal-section="approach">
+          <div class="container">
+            <h2>What happens in a 1-to-1 session</h2>
               <p style="margin-bottom: 1.25rem;">
                 We start by talking about how you&rsquo;re feeling and what you&rsquo;re going through that day. You can be as specific as you feel comfortable with. Then you lie down, get warm and comfortable, and I guide you through a gentle meditation to help you arrive. After that, I play live instruments around you, chosen for what you need that day. There&rsquo;s nothing you need to do and no way to get it wrong. Many people feel deeply relaxed, some drift off to sleep, and sometimes feelings and new thoughts come up. All of it is welcome.
               </p>
 
-              <div class="cards-grid">
+              <div class="cards-grid approach-cards-grid">
                 <article class="card">
                   <div class="photo-frame" style="margin-bottom: 0.75rem;">
                     <img
@@ -197,7 +196,6 @@
                   <p class="slot-meta">Soft, airy sounds that bring a sense of space and warmth.</p>
                 </article>
               </div>
-            </div>
           </div>
         </section>
 
@@ -312,7 +310,7 @@
                 + Book Another Session
               </button>
             </div>
-	    <aside class="sln-cancellation-notice" aria-label="Cancellation and rescheduling policy">
+            <aside class="sln-cancellation-notice" aria-label="Cancellation and rescheduling policy">
               <p>
                 If you need to cancel or reschedule your booking, please use the link in your confirmation email or calendar invite.
                 <strong class="sln-policy-emphasis">Please provide at least 48 hours&rsquo; notice for cancellations to avoid a 50% cancellation fee.</strong>
@@ -483,7 +481,7 @@
                           step="1"
                           value="5"
                           required
-                          style="width: 100%; max-width: 120px; box-sizing: border-box;"
+                          class="sln-input-sm"
                         />
                       </div>
                       <div>
@@ -493,7 +491,7 @@
                         <input
                           type="datetime-local"
                           id="nelly-intro-starts-input"
-                          style="width: 100%; box-sizing: border-box;"
+                          class="sln-full-input"
                         />
                       </div>
                       <div>
@@ -503,7 +501,7 @@
                         <input
                           type="datetime-local"
                           id="nelly-intro-ends-input"
-                          style="width: 100%; box-sizing: border-box;"
+                          class="sln-full-input"
                         />
                       </div>
                     </div>
@@ -538,7 +536,7 @@
                         id="nelly-announcement-subject"
                         placeholder="New North London Sound Bath Dates Open"
                         required
-                        style="width: 100%; box-sizing: border-box;"
+                        class="sln-full-input"
                       />
                     </div>
 
@@ -564,7 +562,7 @@
                           type="url"
                           id="nelly-announcement-url"
                           placeholder="https://www.eventbrite.co.uk/..."
-                          style="width: 100%; box-sizing: border-box;"
+                          class="sln-full-input"
                         />
                       </div>
 
@@ -576,7 +574,7 @@
                           type="text"
                           id="nelly-announcement-cta"
                           placeholder="See dates & book"
-                          style="width: 100%; box-sizing: border-box;"
+                          class="sln-full-input"
                         />
                       </div>
                     </div>
@@ -590,7 +588,7 @@
                           type="url"
                           id="nelly-announcement-image-url"
                           placeholder="https://soundslikenel.com/assets/images/NelPortrait.jpg"
-                          style="width: 100%; box-sizing: border-box;"
+                          class="sln-full-input"
                         />
                       </div>
 
@@ -602,7 +600,7 @@
                           type="text"
                           id="nelly-announcement-image-alt"
                           placeholder="North London sound bath setup"
-                          style="width: 100%; box-sizing: border-box;"
+                          class="sln-full-input"
                         />
                       </div>
                     </div>
@@ -615,7 +613,7 @@
                         type="email"
                         id="nelly-announcement-test-email"
                         placeholder="nelly@soundslikenel.com"
-                        style="width: 100%; max-width: 360px; box-sizing: border-box;"
+                        class="sln-input-md"
                       />
                     </div>
 
@@ -717,7 +715,7 @@
               <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Ariana</p>
             </article>
             <article class="card">
-              <p>&ldquo;This sound therapy, other than being very relaxing and allowing me to enter a sort of mediation state while it was taking place, it also gave me tools or it brough back memories that I could recall later on while experiencing sleepless nights in my own home, to help ease myself back to sleep, therefore I would highly recommend it to anyone experiencing these issues.&rdquo;</p>
+              <p>&ldquo;This sound therapy, other than being very relaxing and allowing me to enter a sort of meditation state while it was taking place, it also gave me tools or it brought back memories that I could recall later on while experiencing sleepless nights in my own home, to help ease myself back to sleep, therefore I would highly recommend it to anyone experiencing these issues.&rdquo;</p>
               <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Ana</p>
             </article>
             <article class="card">
@@ -741,7 +739,7 @@
               <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Hanisha</p>
             </article>
             <article class="card">
-              <p>&ldquo;Nelly as a therapist was also great, the way she cares about creating a great environment during the session, she genuinely listens to understand what you need based on what we are feeling and going through, even her voice tone was peaceful a pleasant. Highly recommended!&rdquo;</p>
+              <p>&ldquo;Nelly as a therapist was also great, the way she cares about creating a great environment during the session, she genuinely listens to understand what you need based on what we are feeling and going through, even her voice tone was peaceful and pleasant. Highly recommended!&rdquo;</p>
               <p class="slot-meta" style="margin-top: 0.6rem;">&mdash; Carlene</p>
             </article>
           </div>
