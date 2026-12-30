@@ -194,6 +194,13 @@ export function openAddToCalendarModal(booking) {
   const normalizedStatus = String(booking.status || "").trim().toUpperCase();
   if (BLOCKED_CALENDAR_STATUSES.has(normalizedStatus)) return;
 
+  if (booking.startTime) {
+    const parsedStart = new Date(booking.startTime);
+    if (!Number.isNaN(parsedStart.getTime()) && Date.now() > parsedStart.getTime()) {
+      return;
+    }
+  }
+
   const modal = document.getElementById("add-to-calendar-modal");
   const subtitle = document.getElementById("sln-cal-modal-subtitle");
   const googleLink = document.getElementById("sln-cal-google-link");

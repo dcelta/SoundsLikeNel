@@ -24,6 +24,13 @@ function isConfirmedBookingStatus(rawStatus) {
   return upper === "ACCEPTED" || upper === "CONFIRMED";
 }
 
+function hasSessionStarted(booking) {
+  if (!booking?.startTime) return false;
+  const startMs = new Date(booking.startTime).getTime();
+  if (Number.isNaN(startMs)) return false;
+  return Date.now() > startMs;
+}
+
 function isScheduleSectionActiveForClick() {
   const scheduleEl = document.getElementById("schedule");
   if (!scheduleEl) return window.location.hash === "#schedule";
@@ -159,15 +166,20 @@ export function renderBookingsList(items, hasBanner = false) {
   listEl.innerHTML = bookings
     .map((b, idx) => {
       const confirmed = isConfirmedBookingStatus(b.status);
+      const started = hasSessionStarted(b);
       const badgeText = confirmed ? "Confirmed" : "Pending confirmation";
-      const calActionHtml = confirmed
-        ? `<button
-              type="button"
-              class="btn-link"
-              data-open-cal-idx="${idx}"
-              style="margin-top: 0.35rem; padding: 0;"
-            >Add to calendar</button>`
-        : `<div class="saved-booking-meta" style="margin-top: 0.35rem;">Calendar invite sent by email after confirmation</div>`;
+      let calActionHtml = `<div class="saved-booking-meta" style="margin-top: 0.35rem;">Calendar invite sent by email after confirmation</div>`;
+
+      if (confirmed) {
+        calActionHtml = started
+          ? `<span class="sln-session-completed">Session completed</span>`
+          : `<button
+                type="button"
+                class="btn-link"
+                data-open-cal-idx="${idx}"
+                style="margin-top: 0.35rem; padding: 0;"
+              >Add to calendar</button>`;
+      }
 
       return `
         <div class="saved-booking-card">
@@ -189,7 +201,7 @@ export function renderBookingsList(items, hasBanner = false) {
     if (!isScheduleSectionActiveForClick()) return;
     const idx = Number(btn.getAttribute("data-open-cal-idx"));
     const booking = bookings[idx];
-    if (booking && isConfirmedBookingStatus(booking.status)) {
+    if (booking && isConfirmedBookingStatus(booking.status) && !hasSessionStarted(booking)) {
       if (window.location.hash !== "#schedule") {
         window.history.replaceState(null, "", "#schedule");
       }
