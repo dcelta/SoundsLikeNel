@@ -80,13 +80,18 @@ export function initCategoryModal() {
       if (grid) view.appendChild(createStaticBlock(grid, "offerings-grid"));
       return view;
     }
-
+      
     if (slug === "approach") {
-      const gridCols = Array.from(sectionEl.querySelectorAll(".container.grid-2 > div"));
-      gridCols.forEach((col, idx) => view.appendChild(createStaticBlock(col, `approach-${idx}`)));
-      return view;
+	  const container = sectionEl.querySelector(".container");
+	  if (container) {
+	      Array.from(container.children).forEach((child, idx) => {
+		  view.appendChild(createStaticBlock(child, `approach-${idx}`));
+	      });
+	  }
+	  return view;
     }
 
+   
     if (slug === "faq") {
       const faqList = sectionEl.querySelector(".good-to-know-list");
       if (faqList) view.appendChild(createStaticBlock(faqList, "faq-list"));
