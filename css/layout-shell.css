@@ -208,6 +208,13 @@
   font-weight: 600;
   text-underline-offset: 2px;
 }
+.sln-session-completed {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: #6b7676;
+}
 .sln-cal-modal-backdrop[hidden] {
   display: none;
 }
