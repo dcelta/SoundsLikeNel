@@ -283,25 +283,37 @@
     .sln-expanded-section-view .grid-4,
     #approach .grid-2,
     #approach .grid-3 {
-	display: grid !important;
-	grid-template-columns: minmax(0, 1fr) !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
     }
 }
 /* Keep the 4 "What To Expect" cards symmetrical: 1 col (mobile), 2x2 (tablet/laptop), 4x1 (wide desktop) */
 @media (min-width: 641px) and (max-width: 1199px) {
     #approach .cards-grid,
     .approach-cards-grid {
-	display: grid !important;
-	grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
 
 @media (min-width: 1200px) {
     #approach .cards-grid,
     .approach-cards-grid {
-	display: grid !important;
-	grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     }
+}
+
+.sln-testimonials-spread[hidden] {
+    display: none !important;
+}
+.sln-testimonials-spread {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(100, 137, 137, 0.22);
+}
+.sln-testimonials-spread h3 {
+    margin: 0 0 0.35rem;
 }
 
 .testimonials-grid .card {
@@ -360,8 +372,8 @@
 
 .highlight-card .photo-frame {
     width: 100%;
-    aspect-ratio: 4 / 5; /* fixed frame proportions; adjust e.g. 3 / 4 or 1 / 1 if desired */
-    max-height: 460px;  /* optional cap so tall portraits stay compact on desktop */
+    aspect-ratio: 4 / 5;
+    max-height: 460px;
     overflow: hidden;
     border-radius: 10px;
 }
@@ -371,7 +383,7 @@
     height: 100%;
     display: block;
     object-fit: cover;
-    object-position: center top; /* keeps head/face framed cleanly when cropped */
+    object-position: center top;
 }
 
 .sln-full-input {
